@@ -37,7 +37,10 @@ public class Chunk
 
     public int[,,] voxelMap;
     private bool _isActive;
-    private bool isMapPopulated;
+    private volatile bool isMapPopulated;
+
+    private Mesh _Mesh;
+    private readonly object _MeshLock = new object();
 
     public Chunk(ChunkData _data)
     {
@@ -70,11 +73,20 @@ public class Chunk
 
         meshRenderer.materials = materials;
 
-        chunkLoader.toLoad.Add(this);
+        lock (chunkLoader.loadThreadLock)
+        {
+            chunkLoader.toLoad.Add(this);
+        }
     }
 
     public void UpdateChunk()
     {
+        // LoadChunk queues an update once the map is ready
+        if (isMapPopulated == false)
+        {
+            return;
+        }
+
         while (modifications.Count > 0)
         {
             VoxelMod mod = modifications.Dequeue();
@@ -83,17 +95,20 @@ public class Chunk
             voxelMap[(int)pos.x, (int)pos.y, (int)pos.z] = mod.id;
         }
 
-        ClearMeshData();
-
-        for (int x = 0; x < width; x++)
+        lock (_MeshLock)
         {
-            for (int y = 0; y < height; y++)
+            ClearMeshData();
+
+            for (int x = 0; x < width; x++)
             {
-                for (int z = 0; z < width; z++)
+                for (int y = 0; y < height; y++)
                 {
-                    if (worldManager.blockData[voxelMap[x, y, z]].isSolid == true)
+                    for (int z = 0; z < width; z++)
                     {
-                        AddVoxel(new Vector3Int(x, y, z));
+                        if (worldManager.blockData[voxelMap[x, y, z]].isSolid == true)
+                        {
+                            AddVoxel(new Vector3Int(x, y, z));
+                        }
                     }
                 }
             }
@@ -122,7 +137,11 @@ public class Chunk
         }
 
         isMapPopulated = true;
-        chunkLoader.toUpdate.Add(this);
+
+        lock (chunkLoader.updateThreadLock)
+        {
+            chunkLoader.toUpdate.Add(this);
+        }
 
         return true;
     }
@@ -327,6 +346,15 @@ public class Chunk
     {
         Object.Destroy(chunkObject.gameObject);
 
+        // Destroy is deferred, so clear this now to stop a queued draw creating a new mesh
+        meshFilter = null;
+
+        if (_Mesh != null)
+        {
+            Object.Destroy(_Mesh);
+            _Mesh = null;
+        }
+
         if(voxelMap != null)
         {
             data.voxelMap = voxelMap;
@@ -336,24 +364,30 @@ public class Chunk
     }
     public void CreateMesh()
     {
-        Mesh mesh = new Mesh();
-
-        mesh.vertices = verts.ToArray();
-
-        mesh.subMeshCount = 3;
-        mesh.SetTriangles(tris.ToArray(), 0);
-        mesh.SetTriangles(transparentTris.ToArray(), 1);
-        mesh.SetTriangles(waterTris.ToArray(), 2);
-
-        mesh.uv = uvs.ToArray();
-        mesh.normals = normals.ToArray();
-
-        if(meshFilter == null)
+        if (meshFilter == null)
         {
             return;
         }
 
-        meshFilter.mesh = mesh;
+        if (_Mesh == null)
+        {
+            _Mesh = new Mesh();
+            meshFilter.sharedMesh = _Mesh;
+        }
+
+        lock (_MeshLock)
+        {
+            _Mesh.Clear();
+            _Mesh.vertices = verts.ToArray();
+
+            _Mesh.subMeshCount = 3;
+            _Mesh.SetTriangles(tris.ToArray(), 0);
+            _Mesh.SetTriangles(transparentTris.ToArray(), 1);
+            _Mesh.SetTriangles(waterTris.ToArray(), 2);
+
+            _Mesh.uv = uvs.ToArray();
+            _Mesh.normals = normals.ToArray();
+        }
     }
 
     public void ClearMeshData()

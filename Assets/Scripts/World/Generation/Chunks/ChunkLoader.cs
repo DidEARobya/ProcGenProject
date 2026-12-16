@@ -105,20 +105,7 @@ public class ChunkLoader : MonoBehaviour
             lastChunk = currentChunk;
         }
 
-        if (toDraw.Count > 0)
-        {
-            if(loadIndex > 0)
-            {
-                loadIndex -= 1;
-
-                if(loadIndex == 0)
-                {
-                    isReady = true;
-                }
-            }
-
-            toDraw.Dequeue().CreateMesh();
-        }
+        DrawNextChunk();
 
         if (worldData.enableThreading == false)
         {
@@ -137,6 +124,33 @@ public class ChunkLoader : MonoBehaviour
                 UpdateChunks();
             }
         }
+    }
+
+    private void DrawNextChunk()
+    {
+        Chunk chunk;
+
+        lock (toDraw)
+        {
+            if (toDraw.Count == 0)
+            {
+                return;
+            }
+
+            chunk = toDraw.Dequeue();
+        }
+
+        if (loadIndex > 0)
+        {
+            loadIndex -= 1;
+
+            if (loadIndex == 0)
+            {
+                isReady = true;
+            }
+        }
+
+        chunk.CreateMesh();
     }
 
     protected void GenerateSpawnChunks()
@@ -167,22 +181,26 @@ public class ChunkLoader : MonoBehaviour
     }
     private void UpdateChunks()
     {
+        Chunk chunk;
+
         lock (updateThreadLock)
         {
-            if (toUpdate[0] == null)
+            if (toUpdate.Count == 0)
             {
                 return;
             }
 
-            toUpdate[0].UpdateChunk();
-
-            if (activeChunks.Contains(toUpdate[0].mapPosition) == false)
-            {
-                activeChunks.Add(toUpdate[0].mapPosition);
-            }
-
+            chunk = toUpdate[0];
             toUpdate.RemoveAt(0);
         }
+
+        if (chunk == null)
+        {
+            return;
+        }
+
+        // Built outside the lock so edits made during the build are queued again, not lost
+        chunk.UpdateChunk();
     }
 
     void ThreadedUpdate()
@@ -191,20 +209,26 @@ public class ChunkLoader : MonoBehaviour
         {
             ApplyModifications();
 
-            if (toUpdate.Count > 0)
+            if (toUpdate.Count == 0)
             {
-                UpdateChunks();
+                Thread.Sleep(1);
+                continue;
             }
+
+            UpdateChunks();
         }
     }
     void ThreadedLoad()
     {
         while (true)
         {
-            if (toLoad.Count > 0)
+            if (toLoad.Count == 0)
             {
-                LoadChunk();
+                Thread.Sleep(1);
+                continue;
             }
+
+            LoadChunk();
         }
     }
     private void OnApplicationQuit()
@@ -225,52 +249,65 @@ public class ChunkLoader : MonoBehaviour
     }
     private void LoadChunk()
     {
-        lock(loadThreadLock)
+        Chunk chunk;
+
+        lock (loadThreadLock)
         {
-            bool loadCheck = false;
-
-            if (toLoad[0] != null)
+            if (toLoad.Count == 0)
             {
-                loadCheck = toLoad[0].LoadChunk();
+                return;
+            }
 
-                if (loadCheck == true)
-                {
-                    toLoad.RemoveAt(0);
-                }
-            }
-            else
-            {
-                toLoad.RemoveAt(0);
-            }
+            chunk = toLoad[0];
+            toLoad.RemoveAt(0);
+        }
+
+        if (chunk == null || chunk.LoadChunk() == true)
+        {
+            return;
+        }
+
+        lock (loadThreadLock)
+        {
+            toLoad.Add(chunk);
         }
     }
     private void ApplyModifications()
     {
-        lock (updateThreadLock)
+        while (true)
         {
-            while (modifications.Count > 0)
+            Queue<VoxelMod> queue;
+
+            lock (modifications)
             {
-                Queue<VoxelMod> queue = modifications.Dequeue();
-
-                while (queue.Count > 0)
+                if (modifications.Count == 0)
                 {
-                    VoxelMod mod = queue.Dequeue();
-
-                    ChunkVector chunkPos = GetChunkVectorFromVector3(mod.position);
-
-                    if (chunkPos == null || chunks.GetLength(0) <= chunkPos.x || chunks.GetLength(1) <= chunkPos.z)
-                    {
-                        return;
-                    }
-
-                    if (chunks[chunkPos.x, chunkPos.z] == null)
-                    {
-                        return;
-                    }
-
-
-                    chunks[chunkPos.x, chunkPos.z].modifications.Enqueue(mod);
+                    return;
                 }
+
+                queue = modifications.Dequeue();
+            }
+
+            while (queue.Count > 0)
+            {
+                VoxelMod mod = queue.Dequeue();
+
+                ChunkVector chunkPos = GetChunkVectorFromVector3(mod.position);
+
+                if (chunkPos == null || chunks.GetLength(0) <= chunkPos.x || chunks.GetLength(1) <= chunkPos.z)
+                {
+                    return;
+                }
+
+                // Read once, the main thread can unload the chunk at any point
+                Chunk chunk = chunks[chunkPos.x, chunkPos.z];
+
+                if (chunk == null)
+                {
+                    return;
+                }
+
+                chunk.modifications.Enqueue(mod);
             }
         }
     }
@@ -469,7 +506,12 @@ public class ChunkLoader : MonoBehaviour
             {
                 if (Perlin.GetVegetationDensityNoise(pos2, offset, biome.vegetationDensityScale) > biome.vegetationDensityThreshold)
                 {
-                    modifications.Enqueue(Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, offset));
+                    Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, offset);
+
+                    lock (modifications)
+                    {
+                        modifications.Enqueue(structure);
+                    }
                 }
             }
         }
@@ -502,9 +544,11 @@ public class ChunkLoader : MonoBehaviour
             return false;
         }
 
-        if (chunks[vector.x, vector.z] != null && chunks[vector.x, vector.z].isEditable == true)
+        Chunk chunk = chunks[vector.x, vector.z];
+
+        if (chunk != null && chunk.isEditable == true)
         {
-            return worldManager.blockData[chunks[vector.x, vector.z].GetVoxelFromVector3(pos)].hasVisibleNeighbors;
+            return worldManager.blockData[chunk.GetVoxelFromVector3(pos)].hasVisibleNeighbors;
         }
 
         return worldManager.blockData[GetVoxel(pos)].hasVisibleNeighbors;
@@ -518,9 +562,11 @@ public class ChunkLoader : MonoBehaviour
             return false;
         }
 
-        if (chunks[vector.x, vector.z] != null && chunks[vector.x, vector.z].isEditable == true)
+        Chunk chunk = chunks[vector.x, vector.z];
+
+        if (chunk != null && chunk.isEditable == true)
         {
-            return worldManager.blockData[chunks[vector.x, vector.z].GetVoxelFromVector3(pos)].isWater;
+            return worldManager.blockData[chunk.GetVoxelFromVector3(pos)].isWater;
         }
 
         return worldManager.blockData[GetVoxel(pos)].isWater;
