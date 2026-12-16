@@ -55,12 +55,19 @@ public class ChunkLoader : MonoBehaviour
     private int loadIndex = 0;
     public bool isReady = false;
 
+    // Set in Awake so it's ready before any other script's Start
+    private void Awake()
+    {
+        if (instance == null)
+        {
+            instance = this;
+        }
+    }
+
     private void Start()
     {
-        if(instance == null)
-        { 
-            instance = this;
-
+        if(instance == this)
+        {
             worldManager = WorldManager.instance;
             worldData = worldManager.worldData;
             player = worldManager.player.transform;
