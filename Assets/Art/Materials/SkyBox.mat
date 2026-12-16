@@ -21,7 +21,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: SkyBox
-  m_Shader: {fileID: -6465566751694194690, guid: 8d596a3e47773b9408112a76ed7a23da, type: 3}
+  m_Shader: {fileID: 4800000, guid: ebe274c555cb884d4f3ef17d13d5349f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -38,13 +38,24 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _BUILTIN_QueueControl: 0
-    - _BUILTIN_QueueOffset: 0
-    - _HorizonBlend: 1.2
-    - _NadirBlend: 50
-    - _ZenithBlend: 0.9
+    - _ColourSteps: 28
+    - _HorizonHeight: 0.32
+    - _MoonPhase: 0.6
+    - _MoonSize: 0.12
+    - _NebulaStrength: 0.55
+    - _PixelsPerFace: 256
+    - _StarDensity: 0.005
+    - _TwinkleSpeed: 1.2
     m_Colors:
-    - _GroundColour: {r: 0.4206568, g: 0.6509434, b: 0.44584665, a: 0}
-    - _HorizonColour: {r: 0.2235294, g: 0.7588758, b: 0.9254902, a: 1}
-    - _SkyColour: {r: 1, g: 0.5452943, b: 0, a: 1}
+    - _GroundColour: {r: 0.045, g: 0.04, b: 0.085, a: 1}
+    - _HorizonColour: {r: 0.17, g: 0.33, b: 0.4, a: 1}
+    - _MidColour: {r: 0.125, g: 0.065, b: 0.24, a: 1}
+    - _MoonColour: {r: 0.87, g: 0.84, b: 1, a: 1}
+    - _MoonDirection: {r: 0.35, g: 0.5, b: 1, a: 0}
+    - _MoonGlow: {r: 0.33, g: 0.22, b: 0.62, a: 1}
+    - _NebulaAccent: {r: 0.12, g: 0.52, b: 0.56, a: 1}
+    - _NebulaColour: {r: 0.42, g: 0.17, b: 0.7, a: 1}
+    - _NebulaTilt: {r: 0.55, g: 0.65, b: -0.5, a: 0}
+    - _StarColour: {r: 0.88, g: 0.9, b: 1, a: 1}
+    - _ZenithColour: {r: 0.035, g: 0.025, b: 0.09, a: 1}
   m_BuildTextureStacks: []
