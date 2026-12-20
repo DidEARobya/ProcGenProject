@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.XR;
 
 
-public class ChunkLoader : MonoBehaviour
+public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 {
     public static ChunkLoader instance;
 
@@ -52,8 +52,17 @@ public class ChunkLoader : MonoBehaviour
     Thread chunkLoadThread;
     public object loadThreadLock = new object();
 
-    private int loadIndex = 0;
-    public bool isReady = false;
+    [SerializeField]
+    private int _SpawnSearchRadius = 256;
+
+    // Chunks the player can see at spawn, loading ends once all are drawn
+    private readonly List<Chunk> _SpawnChunks = new List<Chunk>();
+
+    public float LoadProgress { get; private set; }
+    public bool IsLoaded { get; private set; }
+
+    public event System.Action<float> LoadProgressChanged;
+    public event System.Action LoadingComplete;
 
     // Set in Awake so it's ready before any other script's Start
     private void Awake()
@@ -83,8 +92,6 @@ public class ChunkLoader : MonoBehaviour
             loadDistance = worldData.loadDistance;
             viewDistance = worldData.viewDistanceInChunks;
 
-            loadIndex = (viewDistance * 2) * (viewDistance * 2);
-
             chunkData = new ChunkData[chunkCount, chunkCount];
             chunks = new Chunk[chunkCount, chunkCount];
 
@@ -97,7 +104,15 @@ public class ChunkLoader : MonoBehaviour
                 chunkLoadThread.Start();
             }
 
-            GenerateSpawnChunks();
+            Vector2Int worldCentre = new Vector2Int(voxelCount / 2, voxelCount / 2);
+            Vector3Int spawn = SpawnFinder.FindSpawn(this, worldCentre, _SpawnSearchRadius);
+
+            Debug.Log("ChunkLoader: spawning at " + (spawn.x - worldCentre.x) + ", " + spawn.y + ", " + (spawn.z - worldCentre.y));
+
+            worldManager.spawnPosition = spawn;
+            worldManager.SpawnPlayer(spawn);
+
+            GenerateSpawnChunks(spawn);
         }
     }
 
@@ -113,6 +128,7 @@ public class ChunkLoader : MonoBehaviour
         }
 
         DrawNextChunk();
+        UpdateLoadingProgress();
 
         if (worldData.enableThreading == false)
         {
@@ -147,32 +163,63 @@ public class ChunkLoader : MonoBehaviour
             chunk = toDraw.Dequeue();
         }
 
-        if (loadIndex > 0)
-        {
-            loadIndex -= 1;
-
-            if (loadIndex == 0)
-            {
-                isReady = true;
-            }
-        }
-
         chunk.CreateMesh();
     }
 
-    protected void GenerateSpawnChunks()
+    private void UpdateLoadingProgress()
     {
-        int chunksCount = Mathf.FloorToInt(chunkCount / 2);
-
-        for(int x = chunksCount - viewDistance; x < chunksCount + viewDistance; x++)
+        if (IsLoaded == true || _SpawnChunks.Count == 0)
         {
-            for (int z = chunksCount - viewDistance; z < chunksCount + viewDistance; z++)
+            return;
+        }
+
+        int stagesDone = 0;
+        int stagesTotal = _SpawnChunks.Count * Chunk.LoadStageCount;
+
+        foreach (Chunk chunk in _SpawnChunks)
+        {
+            stagesDone += chunk.LoadStage;
+        }
+
+        float progress = (float)stagesDone / stagesTotal;
+
+        if (progress != LoadProgress)
+        {
+            LoadProgress = progress;
+            LoadProgressChanged?.Invoke(progress);
+        }
+
+        if (stagesDone < stagesTotal)
+        {
+            return;
+        }
+
+        IsLoaded = true;
+        _SpawnChunks.Clear();
+
+        Debug.Log("ChunkLoader: spawn area loaded");
+        LoadingComplete?.Invoke();
+    }
+
+    protected void GenerateSpawnChunks(Vector3Int spawn)
+    {
+        ChunkVector spawnChunk = GetChunkVectorFromVector3(spawn);
+
+        // Same area CheckViewDistance makes visible
+        for(int x = spawnChunk.x - viewDistance; x < spawnChunk.x + viewDistance; x++)
+        {
+            for (int z = spawnChunk.z - viewDistance; z < spawnChunk.z + viewDistance; z++)
             {
+                if (IsChunkInWorld(new ChunkVector(x, z)) == false)
+                {
+                    continue;
+                }
+
                 CreateChunk(x, z);
+                _SpawnChunks.Add(chunks[x, z]);
             }
         }
 
-        player.position = WorldManager.instance.spawnPosition;
         lastChunk = currentChunk;
     }
     private void CreateChunk(int x, int z)
@@ -457,9 +504,9 @@ public class ChunkLoader : MonoBehaviour
 
         Vector2Int pos2 = new Vector2Int(xPos, zPos);
 
-        float noise = Perlin.GetHeightMapPerlin(pos2, worldData.scale, offset);
+        float noise = GetHeightNoise(pos2);
 
-        int terrainHeight = Mathf.FloorToInt(worldData.terrainHeight + Mathf.Abs(noise * 30));
+        int terrainHeight = GetTerrainHeight(noise);
 
         if (yPos > terrainHeight)
         {
@@ -507,23 +554,61 @@ public class ChunkLoader : MonoBehaviour
         }
 
         //Vegetation pass
-        if (yPos == terrainHeight && biome.generateVegetation == true)
+        if (yPos == terrainHeight && HasVegetation(pos2, biome) == true)
         {
-            if (Perlin.GetVegetationZoneNoise(pos2, offset, biome.vegetationZoneScale) > biome.vegetationZoneThreshold)
-            {
-                if (Perlin.GetVegetationDensityNoise(pos2, offset, biome.vegetationDensityScale) > biome.vegetationDensityThreshold)
-                {
-                    Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, offset);
+            Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, offset);
 
-                    lock (modifications)
-                    {
-                        modifications.Enqueue(structure);
-                    }
-                }
+            lock (modifications)
+            {
+                modifications.Enqueue(structure);
             }
         }
 
         return voxelValue;
+    }
+
+    private float GetHeightNoise(Vector2Int column)
+    {
+        return Perlin.GetHeightMapPerlin(column, worldData.scale, offset);
+    }
+
+    private int GetTerrainHeight(float heightNoise)
+    {
+        return Mathf.FloorToInt(worldData.terrainHeight + Mathf.Abs(heightNoise * 30));
+    }
+
+    private bool HasVegetation(Vector2Int column, BiomeData biome)
+    {
+        if (biome.generateVegetation == false)
+        {
+            return false;
+        }
+
+        if (Perlin.GetVegetationZoneNoise(column, offset, biome.vegetationZoneScale) <= biome.vegetationZoneThreshold)
+        {
+            return false;
+        }
+
+        return Perlin.GetVegetationDensityNoise(column, offset, biome.vegetationDensityScale) > biome.vegetationDensityThreshold;
+    }
+
+    // Side-effect free terrain queries, safe to call before any chunk exists
+    public int GetSurfaceHeight(Vector2Int column)
+    {
+        return GetTerrainHeight(GetHeightNoise(column));
+    }
+
+    public bool IsUnderWater(Vector2Int column)
+    {
+        return GetSurfaceHeight(column) < worldData.seaLevel;
+    }
+
+    public bool HasVegetation(Vector2Int column)
+    {
+        float heightNoise = GetHeightNoise(column);
+        BiomeData biome = biomes[Perlin.GetBiomeIndex(column, biomes, heightNoise, offset)];
+
+        return HasVegetation(column, biome);
     }
 
     public bool CheckForVoxel(Vector3 pos)

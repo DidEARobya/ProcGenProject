@@ -42,6 +42,11 @@ public class Chunk
     private Mesh _Mesh;
     private readonly object _MeshLock = new object();
 
+    // Generated, mesh built, mesh drawn
+    public const int LoadStageCount = 3;
+    private volatile bool _IsBuilt;
+    private volatile bool _IsDrawn;
+
     public Chunk(ChunkData _data)
     {
         data = _data;
@@ -113,6 +118,8 @@ public class Chunk
                 }
             }
         }
+
+        _IsBuilt = true;
 
         lock (chunkLoader.toDraw)
         {
@@ -388,6 +395,8 @@ public class Chunk
             _Mesh.uv = uvs.ToArray();
             _Mesh.normals = normals.ToArray();
         }
+
+        _IsDrawn = true;
     }
 
     public void ClearMeshData()
@@ -413,6 +422,31 @@ public class Chunk
             }
         }
     }
+    public int LoadStage
+    {
+        get
+        {
+            int stage = 0;
+
+            if (isMapPopulated == true)
+            {
+                stage++;
+            }
+
+            if (_IsBuilt == true)
+            {
+                stage++;
+            }
+
+            if (_IsDrawn == true)
+            {
+                stage++;
+            }
+
+            return stage;
+        }
+    }
+
     public bool isEditable
     {
         get 

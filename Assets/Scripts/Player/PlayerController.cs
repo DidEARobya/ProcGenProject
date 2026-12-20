@@ -32,9 +32,7 @@ public class PlayerController : MonoBehaviour
     [HideInInspector]
     public Toolbar toolbar;
 
-    [SerializeField]
-    public GameObject loadingScreen;
-    private float loadDelay;
+    private ILoadingProgress _WorldLoading;
     private bool isSpawned;
 
     [SerializeField]
@@ -109,23 +107,51 @@ public class PlayerController : MonoBehaviour
         toPlace = true;
 
         isSpawned = false;
-        loadDelay = 0;
 
         fallingFrom = 0;
-    }
-    private void Update()
-    {
-        if(chunkLoader.isReady == true && isSpawned == false && isGrounded == true)
-        {
-            loadDelay += Time.deltaTime;
 
-            if(loadDelay > 2f)
-            {
-                loadingScreen.SetActive(false);
-                isSpawned = true;
-            }
+        _WorldLoading = chunkLoader;
+
+        if (_WorldLoading.IsLoaded == true)
+        {
+            OnWorldLoaded();
+            return;
         }
 
+        _WorldLoading.LoadingComplete += OnWorldLoaded;
+    }
+
+    private void OnDestroy()
+    {
+        if (_WorldLoading == null)
+        {
+            return;
+        }
+
+        _WorldLoading.LoadingComplete -= OnWorldLoaded;
+    }
+
+    // Feet go just inside the top of the block below, where CheckIfGrounded treats the player as landed
+    public void PlaceAt(Vector3Int feetBlock)
+    {
+        transform.position = new Vector3(feetBlock.x + 0.5f, feetBlock.y + playerHeight - 0.01f, feetBlock.z + 0.5f);
+
+        verticalMomentum = 0;
+        velocity = Vector3.zero;
+        fallingFrom = 0;
+    }
+
+    private void OnWorldLoaded()
+    {
+        _WorldLoading.LoadingComplete -= OnWorldLoaded;
+
+        isSpawned = true;
+        isGrounded = true;
+        fallingFrom = 0;
+    }
+
+    private void Update()
+    {
         FallingLogic();
         Inputs();
         UpdateInteractPos();
@@ -136,6 +162,12 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
+        // Held in place, without gravity, until the spawn area is loaded
+        if (isSpawned == false)
+        {
+            return;
+        }
+
         GetVelocity();
 
         if (toJump == true)

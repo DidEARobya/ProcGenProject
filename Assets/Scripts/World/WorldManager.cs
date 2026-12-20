@@ -12,8 +12,7 @@ public class WorldManager : MonoBehaviour
     public List<Item> items = new List<Item>();
 
     public PlayerController player;
-    public Vector3Int spawnTemp;
-    public Vector3Int   spawnPosition;
+    public Vector3Int spawnPosition;
 
     public float gravity = -13f;
 
@@ -26,8 +25,6 @@ public class WorldManager : MonoBehaviour
     public Material transparentBlockMaterial;
     [SerializeField]
     public Material waterMaterial;
-
-    public bool isSpawned;
 
     private void Awake()
     {
@@ -49,20 +46,11 @@ public class WorldManager : MonoBehaviour
                     worldSettings.loadDistance,
                     worldSettings.viewDistanceInChunks);
             }
-
-            spawnTemp = Vector3Int.FloorToInt(new Vector3((worldData.worldSizeInChunks / 2f) * worldData.chunkWidth, worldData.chunkHeight - 20f, (worldData.worldSizeInChunks / 2f) * worldData.chunkWidth));
-            spawnPosition = spawnTemp;
         }
     }
 
     private void Update()
     {
-        if(isSpawned == false && spawnTemp != spawnPosition)
-        {
-            SpawnPlayer(spawnPosition);
-            isSpawned = true;
-        }
-
         if(items.Count > 0)
         {
             for (int i = 0; i < items.Count; i++)
@@ -71,9 +59,10 @@ public class WorldManager : MonoBehaviour
             }
         }
     }
+    // Position is the empty block the player's feet occupy
     public void SpawnPlayer(Vector3Int position)
     {
-        player.transform.position = position;
+        player.PlaceAt(position);
     }
 
     public float GenerateSeedValue()
