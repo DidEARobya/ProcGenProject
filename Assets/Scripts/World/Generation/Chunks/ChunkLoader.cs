@@ -46,6 +46,12 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     Queue<Queue<VoxelMod>> modifications = new Queue<Queue<VoxelMod>>();
     private bool applyingMods = false;
 
+    // Structure blocks waiting for their chunk's next build, kept until that chunk exists
+    private readonly Dictionary<Vector2Int, List<VoxelMod>> _PendingMods = new Dictionary<Vector2Int, List<VoxelMod>>();
+
+    // Structures queued but not yet handed to their chunks
+    private int _ModBatchesInFlight;
+
     Thread chunkUpdateThread;
     public object updateThreadLock = new object();
 
@@ -181,7 +187,8 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             stagesDone += chunk.LoadStage;
         }
 
-        float progress = (float)stagesDone / stagesTotal;
+        // A tree rebuild can briefly undo a stage, so never report going backwards
+        float progress = Mathf.Max((float)stagesDone / stagesTotal, LoadProgress);
 
         if (progress != LoadProgress)
         {
@@ -189,7 +196,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             LoadProgressChanged?.Invoke(progress);
         }
 
-        if (stagesDone < stagesTotal)
+        if (stagesDone < stagesTotal || Volatile.Read(ref _ModBatchesInFlight) > 0)
         {
             return;
         }
@@ -328,6 +335,8 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     }
     private void ApplyModifications()
     {
+        HashSet<Vector2Int> touchedChunks = new HashSet<Vector2Int>();
+
         while (true)
         {
             Queue<VoxelMod> queue;
@@ -342,27 +351,62 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
                 queue = modifications.Dequeue();
             }
 
-            while (queue.Count > 0)
+            touchedChunks.Clear();
+
+            lock (_PendingMods)
             {
-                VoxelMod mod = queue.Dequeue();
-
-                ChunkVector chunkPos = GetChunkVectorFromVector3(mod.position);
-
-                if (chunkPos == null || chunks.GetLength(0) <= chunkPos.x || chunks.GetLength(1) <= chunkPos.z)
+                while (queue.Count > 0)
                 {
-                    return;
+                    VoxelMod mod = queue.Dequeue();
+
+                    Vector2Int key = new Vector2Int(Mathf.FloorToInt(mod.position.x / (float)chunkWidth), Mathf.FloorToInt(mod.position.z / (float)chunkWidth));
+
+                    if (IsChunkInWorld(new ChunkVector(key.x, key.y)) == false)
+                    {
+                        continue;
+                    }
+
+                    if (_PendingMods.TryGetValue(key, out List<VoxelMod> pending) == false)
+                    {
+                        pending = new List<VoxelMod>();
+                        _PendingMods.Add(key, pending);
+                    }
+
+                    pending.Add(mod);
+                    touchedChunks.Add(key);
                 }
-
-                // Read once, the main thread can unload the chunk at any point
-                Chunk chunk = chunks[chunkPos.x, chunkPos.z];
-
-                if (chunk == null)
-                {
-                    return;
-                }
-
-                chunk.modifications.Enqueue(mod);
             }
+
+            foreach (Vector2Int key in touchedChunks)
+            {
+                // Read once, the main thread can unload the chunk at any point
+                Chunk chunk = chunks[key.x, key.y];
+
+                // A chunk that doesn't exist yet takes its blocks when it's first built
+                if (chunk != null)
+                {
+                    chunk.QueueRebuild();
+                }
+            }
+
+            Interlocked.Decrement(ref _ModBatchesInFlight);
+        }
+    }
+
+    // Hands a chunk the structure blocks that landed in it, or null if there are none
+    public List<VoxelMod> TakeModifications(ChunkVector chunk)
+    {
+        Vector2Int key = new Vector2Int(chunk.x, chunk.z);
+
+        lock (_PendingMods)
+        {
+            if (_PendingMods.TryGetValue(key, out List<VoxelMod> pending) == false)
+            {
+                return null;
+            }
+
+            _PendingMods.Remove(key);
+            return pending;
         }
     }
 
@@ -398,6 +442,8 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         List<ChunkVector> lastLoaded = new List<ChunkVector>(loadedChunks);
         loadedChunks.Clear();
 
+        List<ChunkVector> toCreate = new List<ChunkVector>();
+
         for (int x = chunkVector.x - loadDistance; x < chunkVector.x + loadDistance; x++)
         {
             for (int z = chunkVector.z - loadDistance; z < chunkVector.z + loadDistance; z++)
@@ -406,16 +452,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
                 if (IsChunkInWorld(temp))
                 {
-                    if (chunkData[x, z] == null)
+                    if (chunks[x, z] == null)
                     {
-                        CreateChunk(x, z);
-                    }
-                    else
-                    {
-                        if(chunks[x, z] == null)
-                        {
-                            chunks[x, z] = new Chunk(chunkData[x, z]);
-                        }
+                        toCreate.Add(temp);
                     }
 
                     loadedChunks.Add(temp);
@@ -432,6 +471,14 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             }
         }
 
+        // Nearest first, so the ring around the view is generated before far chunks
+        toCreate.Sort((a, b) => GetChunkDistanceSquared(a, chunkVector).CompareTo(GetChunkDistanceSquared(b, chunkVector)));
+
+        foreach (ChunkVector vector in toCreate)
+        {
+            CreateChunk(vector.x, vector.z);
+        }
+
         for (int i = 0; i < lastLoaded.Count; i++)
         {
             chunkData[lastLoaded[i].x, lastLoaded[i].z] = chunks[lastLoaded[i].x, lastLoaded[i].z].SaveChunk();
@@ -439,6 +486,14 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             loadedChunks.Remove(lastLoaded[i]);
         }
     }
+    private static int GetChunkDistanceSquared(ChunkVector a, ChunkVector b)
+    {
+        int x = a.x - b.x;
+        int z = a.z - b.z;
+
+        return (x * x) + (z * z);
+    }
+
     protected void CheckViewDistance()
     {
         ChunkVector chunkVector = GetChunkVectorFromVector3(player.position);
@@ -560,6 +615,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
             lock (modifications)
             {
+                Interlocked.Increment(ref _ModBatchesInFlight);
                 modifications.Enqueue(structure);
             }
         }

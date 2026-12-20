@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Threading;
 using Unity.VisualScripting;
 using UnityEngine;
 
@@ -19,8 +20,6 @@ public class Chunk
     WorldData worldData;
 
     ChunkLoader chunkLoader;
-
-    public Queue<VoxelMod> modifications = new Queue<VoxelMod>();
 
     protected int width;
     protected int height;
@@ -46,6 +45,11 @@ public class Chunk
     public const int LoadStageCount = 3;
     private volatile bool _IsBuilt;
     private volatile bool _IsDrawn;
+
+    // Rebuild requests, and the request each built and drawn mesh covers
+    private int _RebuildsQueued;
+    private int _BuiltFor;
+    private int _DrawnFor;
 
     public Chunk(ChunkData _data)
     {
@@ -92,16 +96,15 @@ public class Chunk
             return;
         }
 
-        while (modifications.Count > 0)
-        {
-            VoxelMod mod = modifications.Dequeue();
-            Vector3 pos = (mod.position -= position);
+        // Read before taking the blocks, so a request made after this is never marked as built
+        int rebuildTarget = Volatile.Read(ref _RebuildsQueued);
 
-            voxelMap[(int)pos.x, (int)pos.y, (int)pos.z] = mod.id;
-        }
+        ApplyModifications();
 
         lock (_MeshLock)
         {
+            _BuiltFor = rebuildTarget;
+
             ClearMeshData();
 
             for (int x = 0; x < width; x++)
@@ -124,6 +127,51 @@ public class Chunk
         lock (chunkLoader.toDraw)
         {
             chunkLoader.toDraw.Enqueue(this);
+        }
+    }
+
+    private void ApplyModifications()
+    {
+        List<VoxelMod> mods = chunkLoader.TakeModifications(mapPosition);
+
+        if (mods == null)
+        {
+            return;
+        }
+
+        foreach (VoxelMod mod in mods)
+        {
+            Vector3Int local = mod.position - position;
+
+            if (isVoxelInChunk(local.x, local.y, local.z) == false)
+            {
+                continue;
+            }
+
+            voxelMap[local.x, local.y, local.z] = mod.id;
+        }
+    }
+
+    // Rebuilds the mesh with any structure blocks that have arrived since the last build
+    public void QueueRebuild()
+    {
+        Interlocked.Increment(ref _RebuildsQueued);
+
+        lock (chunkLoader.updateThreadLock)
+        {
+            if (chunkLoader.toUpdate.Contains(this) == true)
+            {
+                return;
+            }
+
+            // Visible chunks skip the queue of first builds, the rest wait their turn so builds aren't starved
+            if (_isActive == true)
+            {
+                chunkLoader.toUpdate.Insert(0, this);
+                return;
+            }
+
+            chunkLoader.toUpdate.Add(this);
         }
     }
 
@@ -394,6 +442,8 @@ public class Chunk
 
             _Mesh.uv = uvs.ToArray();
             _Mesh.normals = normals.ToArray();
+
+            _DrawnFor = _BuiltFor;
         }
 
         _IsDrawn = true;
@@ -438,7 +488,8 @@ public class Chunk
                 stage++;
             }
 
-            if (_IsDrawn == true)
+            // Not drawn while a rebuild for incoming structure blocks is outstanding
+            if (_IsDrawn == true && _DrawnFor == Volatile.Read(ref _RebuildsQueued))
             {
                 stage++;
             }
