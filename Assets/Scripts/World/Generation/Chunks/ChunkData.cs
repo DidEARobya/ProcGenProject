@@ -36,13 +36,7 @@ public class ChunkData
         // Height and biome depend only on x and z, so work them out once per column
         TerrainColumn[,] columns = new TerrainColumn[width, width];
 
-        for (int x = 0; x < width; x++)
-        {
-            for (int z = 0; z < width; z++)
-            {
-                columns[x, z] = chunkLoader.GetColumn(new Vector2Int(position.x + x, position.z + z));
-            }
-        }
+        chunkLoader.FillColumns(position, columns);
 
         for (int y = 0; y < height; y++)
         {

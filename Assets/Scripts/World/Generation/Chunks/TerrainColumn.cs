@@ -2,11 +2,13 @@
 public readonly struct TerrainColumn
 {
     public readonly int Height;
-    public readonly BiomeData Biome;
+    public readonly BiomeDefinition Biome;
+    public readonly SurfaceLayer Surface;
 
-    public TerrainColumn(int height, BiomeData biome)
+    public TerrainColumn(int height, BiomeDefinition biome, SurfaceLayer surface)
     {
         Height = height;
         Biome = biome;
+        Surface = surface;
     }
 }

@@ -3,7 +3,24 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public static class Structures
-{ 
+{
+    // Names used by biome files, index matches GenerateVegetation
+    public static readonly string[] VegetationTypes = { "Tree", "Cactus" };
+
+    // -1 when the name is unknown
+    public static int GetVegetationIndex(string typeName)
+    {
+        for (int i = 0; i < VegetationTypes.Length; i++)
+        {
+            if (string.Equals(VegetationTypes[i], typeName, System.StringComparison.OrdinalIgnoreCase) == true)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     public static Queue<VoxelMod> GenerateVegetation(int index, Vector3Int position, int minHeight, int maxHeight, int seed)
     {
         switch(index)

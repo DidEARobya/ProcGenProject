@@ -3,7 +3,6 @@
     "MinSurfaceHeight": 8,
     "SoftCapStart": 190,
     "MaxSurfaceHeight": 232,
-    "SubsurfaceDepth": 4,
 
     "Warp": { "Amplitude": 40.0, "Frequency": 0.003, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5 },
 
@@ -49,7 +48,26 @@
 
     "Temperature": { "FractalType": "FBm", "Frequency": 0.0009, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
     "TemperatureContrast": 1.6,
+    "Humidity": { "FractalType": "FBm", "Frequency": 0.0008, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+    "HumidityContrast": 1.6,
 
-    "BiomeElevationRange": 40.0,
-    "OceanShiftRange": 0.3
+    "BiomeBlendWidth": 0.15,
+    "BiomeBorderJitter": 0.04,
+    "SurfaceNoise": { "FractalType": "FBm", "Frequency": 0.04, "Octaves": 2, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+
+    "OceanShiftRange": 0.3,
+
+    "Surface": {
+        "ShoreBlock": "Sand",
+        "ShoreHeight": 1,
+        "ShoreJitter": 1.5,
+        "CliffBlock": "Stone",
+        "CliffSlope": 3,
+        "SnowBlock": "Snow",
+        "SnowLineHeight": 80.0,
+        "SnowLinePerTemperature": 45.0,
+        "SnowLineJitter": 6.0,
+        "SubsurfaceDepthMin": 3,
+        "SubsurfaceDepthMax": 6
+    }
 }

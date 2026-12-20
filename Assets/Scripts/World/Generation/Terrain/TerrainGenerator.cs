@@ -4,17 +4,19 @@ public readonly struct TerrainSample
 {
     public readonly int Height;
 
-    // -1 cold to 1 hot
+    // Sea level climate, -1 to 1
     public readonly float Temperature;
+    public readonly float Humidity;
 
-    // -1 deep water, 0 sea level, 1 high ground
-    public readonly float Elevation;
+    // Fine noise, roughly -1 to 1, for jittering surface details
+    public readonly float SurfaceNoise;
 
-    public TerrainSample(int height, float temperature, float elevation)
+    public TerrainSample(int height, float temperature, float humidity, float surfaceNoise)
     {
         Height = height;
         Temperature = temperature;
-        Elevation = elevation;
+        Humidity = humidity;
+        SurfaceNoise = surfaceNoise;
     }
 }
 
@@ -27,6 +29,8 @@ public class TerrainGenerator
     private const int PeaksSalt = 4;
     private const int DetailSalt = 5;
     private const int TemperatureSalt = 6;
+    private const int HumiditySalt = 7;
+    private const int SurfaceSalt = 8;
 
     private readonly TerrainSettings _Settings;
 
@@ -36,6 +40,10 @@ public class TerrainGenerator
     private readonly FastNoiseLite _Peaks;
     private readonly FastNoiseLite _Detail;
     private readonly FastNoiseLite _Temperature;
+    private readonly FastNoiseLite _Humidity;
+    private readonly FastNoiseLite _Surface;
+
+    private readonly ITerrainModifierSource _Modifiers;
 
     private readonly HeightCurve _ContinentalnessCurve;
     private readonly HeightCurve _ErosionCurve;
@@ -50,15 +58,16 @@ public class TerrainGenerator
         get { return _Settings.SeaLevel; }
     }
 
-    public int SubsurfaceDepth
+    public SurfaceRuleSettings Surface
     {
-        get { return _Settings.SubsurfaceDepth; }
+        get { return _Settings.Surface; }
     }
 
-    // Settings must already be validated
-    public TerrainGenerator(TerrainSettings settings, TerrainShapeOptions options, int seed)
+    // Settings must already be validated. Modifiers are optional
+    public TerrainGenerator(TerrainSettings settings, TerrainShapeOptions options, int seed, ITerrainModifierSource modifiers = null)
     {
         _Settings = settings;
+        _Modifiers = modifiers;
 
         TerrainShapeOptions shape = options == null ? new TerrainShapeOptions() : options.Clone();
         shape.Clamp();
@@ -71,6 +80,10 @@ public class TerrainGenerator
         _Peaks = CreateNoise(settings.Peaks, SeedUtility.Derive(seed, PeaksSalt), frequencyScale);
         _Detail = CreateNoise(settings.Detail, SeedUtility.Derive(seed, DetailSalt), frequencyScale);
         _Temperature = CreateNoise(settings.Temperature, SeedUtility.Derive(seed, TemperatureSalt), frequencyScale);
+        _Humidity = CreateNoise(settings.Humidity, SeedUtility.Derive(seed, HumiditySalt), frequencyScale);
+
+        // Surface detail is block scale, so it ignores the terrain scale option
+        _Surface = CreateNoise(settings.SurfaceNoise, SeedUtility.Derive(seed, SurfaceSalt), 1f);
 
         _ContinentalnessCurve = new HeightCurve(settings.ContinentalnessCurve);
         _ErosionCurve = new HeightCurve(settings.ErosionCurve);
@@ -83,6 +96,13 @@ public class TerrainGenerator
 
     public TerrainSample Sample(int x, int z)
     {
+        // Climate uses unwarped positions so biomes stay broad and smooth
+        float temperature = Mathf.Clamp(_Temperature.GetNoise(x, z) * _Settings.TemperatureContrast, -1f, 1f);
+        float humidity = Mathf.Clamp(_Humidity.GetNoise(x, z) * _Settings.HumidityContrast, -1f, 1f);
+        float surfaceNoise = _Surface.GetNoise(x, z);
+
+        TerrainModifiers modifiers = _Modifiers == null ? TerrainModifiers.Neutral : _Modifiers.GetModifiers(temperature, humidity);
+
         float warpedX = x;
         float warpedZ = z;
 
@@ -99,17 +119,14 @@ public class TerrainGenerator
         float landMask = Mathf.InverseLerp(_Settings.MountainLandStart, _Settings.MountainLandFull, continentalness);
         float mountainStrength = _ErosionCurve.Evaluate(erosion) * landMask;
 
-        float baseHeight = _ContinentalnessCurve.Evaluate(continentalness);
-        float mountains = _PeaksCurve.Evaluate(ridges) * mountainStrength * _MountainScale;
-        float hills = detail * _Settings.DetailAmplitude * _DetailScale * Mathf.Lerp(_Settings.DetailFlatScale, 1f, mountainStrength);
+        float baseHeight = _ContinentalnessCurve.Evaluate(continentalness) + (modifiers.HeightOffset * landMask);
+        float mountains = _PeaksCurve.Evaluate(ridges) * mountainStrength * _MountainScale * modifiers.MountainScale;
+        float hills = detail * _Settings.DetailAmplitude * _DetailScale * modifiers.HillScale * Mathf.Lerp(_Settings.DetailFlatScale, 1f, mountainStrength);
 
         float height = ApplySoftCap(baseHeight + mountains + hills);
         int surface = Mathf.Clamp(Mathf.FloorToInt(height), _Settings.MinSurfaceHeight, _Settings.MaxSurfaceHeight);
 
-        float temperature = Mathf.Clamp(_Temperature.GetNoise(x, z) * _Settings.TemperatureContrast, -1f, 1f);
-        float elevation = Mathf.Clamp((surface - _Settings.SeaLevel) / _Settings.BiomeElevationRange, -1f, 1f);
-
-        return new TerrainSample(surface, temperature, elevation);
+        return new TerrainSample(surface, temperature, humidity, surfaceNoise);
     }
 
     // Eases heights above the cap start towards the max, so tall settings round off instead of flattening

@@ -1,0 +1,12 @@
+{
+    "Name": "Desert",
+    "Temperature": { "Min": 0.25, "Max": 1.0 },
+    "Humidity": { "Min": -1.0, "Max": 0.1 },
+    "Terrain": { "HeightOffset": 2.0, "HillScale": 0.6, "MountainScale": 0.6 },
+    "SurfaceBlock": "Sand",
+    "SubsurfaceBlock": "Sand",
+    "Vegetation": { "Enabled": true, "Type": "Cactus", "ZoneScale": 0.01, "ZoneThreshold": 0.225, "DensityScale": 10.0, "DensityThreshold": 0.815, "MinSize": 1, "MaxSize": 8 },
+    "Lodes": [
+        { "Name": "Cave", "Block": "Air", "MinHeight": 2, "MaxHeight": 255, "Scale": 0.1, "Threshold": 0.6, "Offset": 0.0 }
+    ]
+}

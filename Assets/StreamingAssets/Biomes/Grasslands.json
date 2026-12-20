@@ -1,0 +1,12 @@
+{
+    "Name": "Grasslands",
+    "Temperature": { "Min": -1.0, "Max": 0.25 },
+    "Humidity": { "Min": -1.0, "Max": 0.1 },
+    "Terrain": { "HeightOffset": 0.0, "HillScale": 0.6, "MountainScale": 0.8 },
+    "SurfaceBlock": "Grass",
+    "SubsurfaceBlock": "Dirt",
+    "Vegetation": { "Enabled": true, "Type": "Tree", "ZoneScale": 2.13, "ZoneThreshold": 0.733, "DensityScale": 5.76, "DensityThreshold": 0.956, "MinSize": 5, "MaxSize": 12 },
+    "Lodes": [
+        { "Name": "Cave", "Block": "Air", "MinHeight": 2, "MaxHeight": 255, "Scale": 0.1, "Threshold": 0.6, "Offset": 0.0 }
+    ]
+}

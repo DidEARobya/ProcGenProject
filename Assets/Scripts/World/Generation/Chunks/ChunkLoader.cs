@@ -12,8 +12,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
     Transform player;
 
-    [SerializeField]
-    public BiomeData[] biomes;
+    // Biomes from StreamingAssets/Biomes, and the shared rules that override their surface
+    private BiomeMap _BiomeMap;
+    private SurfaceRules _SurfaceRules;
 
     WorldManager worldManager;
     WorldData worldData;
@@ -104,7 +105,10 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             chunkHeight = worldData.chunkHeight;
 
             TerrainSettings terrainSettings = TerrainSettingsLoader.Load(chunkHeight);
-            _Terrain = new TerrainGenerator(terrainSettings, worldData.terrainOptions, worldData.seed);
+            BiomeDefinition[] biomes = BiomeLoader.Load(chunkHeight, FindBlockId);
+            _BiomeMap = new BiomeMap(biomes, terrainSettings.BiomeBlendWidth, terrainSettings.BiomeBorderJitter);
+            _SurfaceRules = new SurfaceRules(terrainSettings.Surface, terrainSettings.SeaLevel, FindBlockId);
+            _Terrain = new TerrainGenerator(terrainSettings, worldData.terrainOptions, worldData.seed, _BiomeMap);
 
             loadDistance = worldData.loadDistance;
             viewDistance = worldData.viewDistanceInChunks;
@@ -561,7 +565,17 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return 0;
         }
 
-        return GetVoxelValue(pos, GetColumn(new Vector2Int(pos.x, pos.z)), false);
+        Vector2Int column = new Vector2Int(pos.x, pos.z);
+        TerrainSample sample = _Terrain.Sample(column.x, column.y);
+        int slope = 0;
+
+        // Slope only changes the surface layer, so skip its four extra samples elsewhere
+        if (pos.y <= sample.Height && pos.y >= sample.Height - _Terrain.Surface.SubsurfaceDepthMax)
+        {
+            slope = GetSlope(column, sample.Height);
+        }
+
+        return GetVoxelValue(pos, BuildColumn(sample, slope), false);
     }
 
     // Chunk generation only: also queues any structure that grows from this voxel
@@ -578,16 +592,60 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     public TerrainColumn GetColumn(Vector2Int column)
     {
         TerrainSample sample = _Terrain.Sample(column.x, column.y);
-        BiomeData biome = biomes[BiomeSelector.Select(biomes, sample.Temperature, sample.Elevation)];
 
-        return new TerrainColumn(sample.Height, biome);
+        return BuildColumn(sample, GetSlope(column, sample.Height));
+    }
+
+    private int GetSlope(Vector2Int column, int height)
+    {
+        return Mathf.Max(
+            Mathf.Max(Mathf.Abs(height - GetSurfaceHeight(column + Vector2Int.right)), Mathf.Abs(height - GetSurfaceHeight(column + Vector2Int.left))),
+            Mathf.Max(Mathf.Abs(height - GetSurfaceHeight(column + Vector2Int.up)), Mathf.Abs(height - GetSurfaceHeight(column + Vector2Int.down))));
+    }
+
+    // Fills a square of columns from origin, sampling a one block border so edge slopes match the neighbouring chunk
+    public void FillColumns(Vector3Int origin, TerrainColumn[,] columns)
+    {
+        int width = columns.GetLength(0);
+        TerrainSample[,] samples = new TerrainSample[width + 2, width + 2];
+
+        for (int x = 0; x < width + 2; x++)
+        {
+            for (int z = 0; z < width + 2; z++)
+            {
+                samples[x, z] = _Terrain.Sample(origin.x + x - 1, origin.z + z - 1);
+            }
+        }
+
+        for (int x = 0; x < width; x++)
+        {
+            for (int z = 0; z < width; z++)
+            {
+                TerrainSample sample = samples[x + 1, z + 1];
+
+                int slope = Mathf.Max(
+                    Mathf.Max(Mathf.Abs(sample.Height - samples[x + 2, z + 1].Height), Mathf.Abs(sample.Height - samples[x, z + 1].Height)),
+                    Mathf.Max(Mathf.Abs(sample.Height - samples[x + 1, z + 2].Height), Mathf.Abs(sample.Height - samples[x + 1, z].Height)));
+
+                columns[x, z] = BuildColumn(sample, slope);
+            }
+        }
+    }
+
+    private TerrainColumn BuildColumn(TerrainSample sample, int slope)
+    {
+        BiomeDefinition biome = _BiomeMap.Select(sample.Temperature, sample.Humidity, sample.SurfaceNoise);
+        SurfaceLayer surface = _SurfaceRules.Apply(sample.Height, slope, sample.Temperature, sample.SurfaceNoise, biome.SurfaceBlockId, biome.SubsurfaceBlockId);
+
+        return new TerrainColumn(sample.Height, biome, surface);
     }
 
     private int GetVoxelValue(Vector3Int pos, TerrainColumn column, bool queueStructures)
     {
         int yPos = pos.y;
         int terrainHeight = column.Height;
-        BiomeData biome = column.Biome;
+        BiomeDefinition biome = column.Biome;
+        SurfaceLayer surface = column.Surface;
 
         if (yPos > terrainHeight)
         {
@@ -596,36 +654,39 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
                 return 0;
             }
 
-            return 9;
+            return BlockIds.Water;
         }
 
         //Terrain Pass
         int voxelValue;
+        bool isBelowSurfaceLayer = yPos < terrainHeight - surface.SubsurfaceDepth;
 
-        if (yPos < terrainHeight - _Terrain.SubsurfaceDepth)
+        if (isBelowSurfaceLayer == true)
         {
-            voxelValue = 1;
+            voxelValue = BlockIds.Stone;
         }
         else if (yPos < terrainHeight)
         {
-            voxelValue = biome.subSurfaceBlock;
+            voxelValue = surface.SubsurfaceBlock;
         }
         else
         {
-            voxelValue = biome.surfaceBlock;
+            voxelValue = surface.SurfaceBlock;
         }
 
-        //Lode Pass
-        if (voxelValue == 1)
+        //Lode Pass, below the surface layer only so cliffs and peaks keep their faces
+        if (isBelowSurfaceLayer == true)
         {
-            foreach (Lode lode in biome.lodes)
+            foreach (LodeDefinition lode in biome.Lodes)
             {
-                if (yPos > lode.minHeight && yPos < lode.maxHeight)
+                if (lode.IsValid == false || yPos <= lode.MinHeight || yPos >= lode.MaxHeight)
                 {
-                    if (Perlin.Get3DPerlin(pos, lode.offset + offset, lode.scale, lode.threshold) == true)
-                    {
-                        voxelValue = lode.blockID;
-                    }
+                    continue;
+                }
+
+                if (Perlin.Get3DPerlin(pos, lode.Offset + offset, lode.Scale, lode.Threshold) == true)
+                {
+                    voxelValue = lode.BlockId;
                 }
             }
         }
@@ -633,7 +694,8 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         //Vegetation pass
         if (queueStructures == true && yPos == terrainHeight && HasVegetation(new Vector2Int(pos.x, pos.z), column) == true)
         {
-            Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, worldData.seed);
+            BiomeVegetation vegetation = biome.Vegetation;
+            Queue<VoxelMod> structure = Structures.GenerateVegetation(vegetation.TypeIndex, pos, vegetation.MinSize, vegetation.MaxSize, worldData.seed);
 
             lock (modifications)
             {
@@ -647,19 +709,40 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
     private bool HasVegetation(Vector2Int column, TerrainColumn terrain)
     {
-        BiomeData biome = terrain.Biome;
+        BiomeVegetation vegetation = terrain.Biome.Vegetation;
 
-        if (biome.generateVegetation == false || terrain.Height < _Terrain.SeaLevel)
+        if (vegetation.Enabled == false || terrain.Surface.AllowsVegetation == false || terrain.Height < _Terrain.SeaLevel)
         {
             return false;
         }
 
-        if (Perlin.GetVegetationZoneNoise(column, offset, biome.vegetationZoneScale) <= biome.vegetationZoneThreshold)
+        if (Perlin.GetVegetationZoneNoise(column, offset, vegetation.ZoneScale) <= vegetation.ZoneThreshold)
         {
             return false;
         }
 
-        return Perlin.GetVegetationDensityNoise(column, offset, biome.vegetationDensityScale) > biome.vegetationDensityThreshold;
+        return Perlin.GetVegetationDensityNoise(column, offset, vegetation.DensityScale) > vegetation.DensityThreshold;
+    }
+
+    // Biome files name their blocks, matched against the block list without case
+    private int FindBlockId(string blockName)
+    {
+        if (string.IsNullOrWhiteSpace(blockName) == true)
+        {
+            return -1;
+        }
+
+        BlockData[] blocks = worldManager.blockData;
+
+        for (int i = 0; i < blocks.Length; i++)
+        {
+            if (string.Equals(blocks[i].blockName, blockName.Trim(), System.StringComparison.OrdinalIgnoreCase) == true)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     // Side-effect free terrain queries, safe to call before any chunk exists

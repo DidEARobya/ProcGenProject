@@ -6,12 +6,12 @@ using UnityEngine;
 public class WorldOptions
 {
     public const int MinViewDistance = 2;
-    public const int MaxViewDistance = 10;
+    public const int MaxViewDistance = 16;
     public const int DefaultViewDistance = 5;
 
     // Chunks past the view are generated ahead of time, so load must stay above view
     public const int LoadDistanceMargin = 1;
-    public const int MaxLoadDistance = 12;
+    public const int MaxLoadDistance = 20;
     public const int DefaultLoadDistance = 8;
 
     public const int DefaultSeed = 32;

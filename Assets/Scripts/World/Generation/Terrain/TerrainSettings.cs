@@ -12,7 +12,6 @@ public class TerrainSettings
     public int MinSurfaceHeight = 8;
     public int SoftCapStart = 190;
     public int MaxSurfaceHeight = 232;
-    public int SubsurfaceDepth = 4;
 
     public DomainWarpSettings Warp = new DomainWarpSettings();
 
@@ -67,11 +66,22 @@ public class TerrainSettings
     // Share of the hill height kept on flat land
     public float DetailFlatScale = 0.35f;
 
+    // Climate, -1 to 1 after contrast. Biomes are picked from temperature and humidity
     public NoiseLayerSettings Temperature = new NoiseLayerSettings("FBm", 0.0009f, 3);
     public float TemperatureContrast = 1.6f;
+    public NoiseLayerSettings Humidity = new NoiseLayerSettings("FBm", 0.0008f, 3);
+    public float HumidityContrast = 1.6f;
 
-    // Blocks above sea level that count as fully high ground for biome selection
-    public float BiomeElevationRange = 40f;
+    // Climate distance over which neighbouring biomes blend their terrain
+    public float BiomeBlendWidth = 0.15f;
+
+    // Climate wobble used when picking a biome, so borders are not smooth curves
+    public float BiomeBorderJitter = 0.04f;
+
+    // Fine noise that roughens the shore, snow line, dirt depth and biome borders
+    public NoiseLayerSettings SurfaceNoise = new NoiseLayerSettings("FBm", 0.04f, 2);
+
+    public SurfaceRuleSettings Surface = new SurfaceRuleSettings();
 
     // Continentalness shift applied at the menu's lowest and highest ocean amount
     public float OceanShiftRange = 0.3f;
@@ -83,7 +93,6 @@ public class TerrainSettings
         MinSurfaceHeight = ClampLogged(MinSurfaceHeight, 1, SeaLevel - 1, nameof(MinSurfaceHeight));
         MaxSurfaceHeight = ClampLogged(MaxSurfaceHeight, SeaLevel + 8, worldHeight - StructureHeadroom, nameof(MaxSurfaceHeight));
         SoftCapStart = ClampLogged(SoftCapStart, SeaLevel + 1, MaxSurfaceHeight - 1, nameof(SoftCapStart));
-        SubsurfaceDepth = ClampLogged(SubsurfaceDepth, 1, 16, nameof(SubsurfaceDepth));
 
         if (Warp == null)
         {
@@ -97,6 +106,8 @@ public class TerrainSettings
         Peaks = NoiseLayerSettings.ValidateLayer(Peaks, nameof(Peaks));
         Detail = NoiseLayerSettings.ValidateLayer(Detail, nameof(Detail));
         Temperature = NoiseLayerSettings.ValidateLayer(Temperature, nameof(Temperature));
+        Humidity = NoiseLayerSettings.ValidateLayer(Humidity, nameof(Humidity));
+        SurfaceNoise = NoiseLayerSettings.ValidateLayer(SurfaceNoise, nameof(SurfaceNoise));
 
         ContinentalnessCurve = CurvePoint.ValidateCurve(ContinentalnessCurve, MinSurfaceHeight, MaxSurfaceHeight, nameof(ContinentalnessCurve));
         ErosionCurve = CurvePoint.ValidateCurve(ErosionCurve, 0f, 1f, nameof(ErosionCurve));
@@ -108,8 +119,17 @@ public class TerrainSettings
         DetailAmplitude = ClampLogged(DetailAmplitude, 0f, 32f, nameof(DetailAmplitude));
         DetailFlatScale = ClampLogged(DetailFlatScale, 0f, 1f, nameof(DetailFlatScale));
         TemperatureContrast = ClampLogged(TemperatureContrast, 0.5f, 4f, nameof(TemperatureContrast));
-        BiomeElevationRange = ClampLogged(BiomeElevationRange, 4f, 128f, nameof(BiomeElevationRange));
+        HumidityContrast = ClampLogged(HumidityContrast, 0.5f, 4f, nameof(HumidityContrast));
+        BiomeBlendWidth = ClampLogged(BiomeBlendWidth, 0.01f, 1f, nameof(BiomeBlendWidth));
+        BiomeBorderJitter = ClampLogged(BiomeBorderJitter, 0f, 0.3f, nameof(BiomeBorderJitter));
         OceanShiftRange = ClampLogged(OceanShiftRange, 0f, 0.6f, nameof(OceanShiftRange));
+
+        if (Surface == null)
+        {
+            Surface = new SurfaceRuleSettings();
+        }
+
+        Surface.Validate(SeaLevel, MaxSurfaceHeight);
     }
 
     public static int ClampLogged(int value, int min, int max, string name)
@@ -238,5 +258,43 @@ public struct CurvePoint
         }
 
         return sorted;
+    }
+}
+
+// Surface blocks chosen by terrain instead of biome. Blocks are named and resolved when chunks are set up
+[Serializable]
+public class SurfaceRuleSettings
+{
+    // Columns up to this many blocks above sea level become shore, including the sea floor
+    public string ShoreBlock = "Sand";
+    public int ShoreHeight = 1;
+    public float ShoreJitter = 1.5f;
+
+    // Columns at least this many blocks above a neighbour show bare rock
+    public string CliffBlock = "Stone";
+    public int CliffSlope = 3;
+
+    // Snow line in blocks above sea level at temperature 0, moving by SnowLinePerTemperature per unit of temperature
+    public string SnowBlock = "Snow";
+    public float SnowLineHeight = 80f;
+    public float SnowLinePerTemperature = 45f;
+    public float SnowLineJitter = 6f;
+
+    // Biome subsurface blocks between the surface and stone
+    public int SubsurfaceDepthMin = 3;
+    public int SubsurfaceDepthMax = 6;
+
+    public void Validate(int seaLevel, int maxSurfaceHeight)
+    {
+        int landRange = maxSurfaceHeight - seaLevel;
+
+        ShoreHeight = TerrainSettings.ClampLogged(ShoreHeight, 0, 16, "Surface.ShoreHeight");
+        ShoreJitter = TerrainSettings.ClampLogged(ShoreJitter, 0f, 8f, "Surface.ShoreJitter");
+        CliffSlope = TerrainSettings.ClampLogged(CliffSlope, 2, 64, "Surface.CliffSlope");
+        SnowLineHeight = TerrainSettings.ClampLogged(SnowLineHeight, 0f, landRange, "Surface.SnowLineHeight");
+        SnowLinePerTemperature = TerrainSettings.ClampLogged(SnowLinePerTemperature, 0f, landRange, "Surface.SnowLinePerTemperature");
+        SnowLineJitter = TerrainSettings.ClampLogged(SnowLineJitter, 0f, 32f, "Surface.SnowLineJitter");
+        SubsurfaceDepthMin = TerrainSettings.ClampLogged(SubsurfaceDepthMin, 1, 16, "Surface.SubsurfaceDepthMin");
+        SubsurfaceDepthMax = TerrainSettings.ClampLogged(SubsurfaceDepthMax, SubsurfaceDepthMin, 16, "Surface.SubsurfaceDepthMax");
     }
 }
