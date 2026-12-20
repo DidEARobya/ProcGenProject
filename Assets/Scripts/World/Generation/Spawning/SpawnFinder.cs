@@ -18,10 +18,35 @@ public static class SpawnFinder
     // A one block step only meets the player's feet, anything higher would be at head height
     private const int MaxStepUp = 1;
 
+    // Distance between columns checked while looking for land far out at sea
+    private const int LandSearchStep = 16;
+
     // Returns the block the player's feet occupy, standing on the nearest valid surface to the centre
-    public static Vector3Int FindSpawn(ITerrainSurface terrain, Vector2Int centre, int maxRadius)
+    public static Vector3Int FindSpawn(ITerrainSurface terrain, Vector2Int centre, int maxRadius, int landSearchRadius)
     {
-        Vector2Int bestColumn = centre;
+        if (TryFindNearest(terrain, centre, maxRadius, out Vector2Int column) == true)
+        {
+            return GetFeetPosition(terrain, column);
+        }
+
+        // Out at sea, so jump to the nearest land and search around it instead
+        if (TryFindLand(terrain, centre, landSearchRadius, out Vector2Int land) == true && TryFindNearest(terrain, land, maxRadius, out column) == true)
+        {
+            return GetFeetPosition(terrain, column);
+        }
+
+        Debug.LogWarning("SpawnFinder: no valid spawn within " + landSearchRadius + " blocks of the centre, using the centre column");
+        return GetFeetPosition(terrain, centre);
+    }
+
+    private static Vector3Int GetFeetPosition(ITerrainSurface terrain, Vector2Int column)
+    {
+        return new Vector3Int(column.x, terrain.GetSurfaceHeight(column) + 1, column.y);
+    }
+
+    private static bool TryFindNearest(ITerrainSurface terrain, Vector2Int centre, int maxRadius, out Vector2Int bestColumn)
+    {
+        bestColumn = centre;
         float bestDistance = float.MaxValue;
 
         for (int radius = 0; radius <= maxRadius; radius++)
@@ -61,12 +86,39 @@ public static class SpawnFinder
             }
         }
 
-        if (bestDistance == float.MaxValue)
+        return bestDistance != float.MaxValue;
+    }
+
+    // Coarse rings outward, returning the first dry column found
+    private static bool TryFindLand(ITerrainSurface terrain, Vector2Int centre, int maxRadius, out Vector2Int land)
+    {
+        land = centre;
+
+        for (int radius = LandSearchStep; radius <= maxRadius; radius += LandSearchStep)
         {
-            Debug.LogWarning("SpawnFinder: no valid spawn within " + maxRadius + " blocks of the centre, using the centre column");
+            for (int x = -radius; x <= radius; x += LandSearchStep)
+            {
+                for (int z = -radius; z <= radius; z += LandSearchStep)
+                {
+                    bool isOnRing = Mathf.Abs(x) == radius || Mathf.Abs(z) == radius;
+
+                    if (isOnRing == false)
+                    {
+                        continue;
+                    }
+
+                    Vector2Int column = centre + new Vector2Int(x, z);
+
+                    if (terrain.IsUnderWater(column) == false)
+                    {
+                        land = column;
+                        return true;
+                    }
+                }
+            }
         }
 
-        return new Vector3Int(bestColumn.x, terrain.GetSurfaceHeight(bestColumn) + 1, bestColumn.y);
+        return false;
     }
 
     private static bool IsValidSpawn(ITerrainSurface terrain, Vector2Int column)

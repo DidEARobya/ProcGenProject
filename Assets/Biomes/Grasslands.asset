@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   biomeName: Grasslands
   tempMin: -1
-  tempMax: 0.1
-  heightMin: -1
-  heightMax: 0.2
+  tempMax: -0.3
+  heightMin: 0.05
+  heightMax: 1
   surfaceBlock: 3
   subSurfaceBlock: 2
   vegetationType: 0

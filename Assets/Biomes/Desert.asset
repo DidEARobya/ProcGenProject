@@ -15,7 +15,7 @@ MonoBehaviour:
   biomeName: Desert
   tempMin: 0.4
   tempMax: 1
-  heightMin: 0.2
+  heightMin: 0.05
   heightMax: 1
   surfaceBlock: 4
   subSurfaceBlock: 4

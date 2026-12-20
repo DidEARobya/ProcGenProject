@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Forest
   m_EditorClassIdentifier: 
   biomeName: Forest
-  tempMin: -0.1
+  tempMin: -0.3
   tempMax: 0.4
-  heightMin: 0.2
+  heightMin: 0.05
   heightMax: 1
   surfaceBlock: 8
   subSurfaceBlock: 10

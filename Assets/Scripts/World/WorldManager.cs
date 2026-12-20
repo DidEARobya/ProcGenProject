@@ -32,19 +32,16 @@ public class WorldManager : MonoBehaviour
         {
             instance = this;
 
-            worldSettings = GameObject.Find("WorldSettings")?.GetComponent<WorldSettings>();
+            worldSettings = WorldSettings.instance;
 
-            if (worldSettings != null)
+            if (worldSettings == null)
             {
-                worldData = new WorldData(
-                    worldSettings.enableThreading,
-                    worldSettings.scale,
-                    worldSettings.lacunarity,
-                    worldSettings.persistence,
-                    worldSettings.octaves,
-                    worldSettings.seed,
-                    worldSettings.loadDistance,
-                    worldSettings.viewDistanceInChunks);
+                Debug.LogWarning("WorldManager: no WorldSettings found, using default world options");
+                worldData = WorldSettings.CreateWorldData(new WorldOptions());
+            }
+            else
+            {
+                worldData = worldSettings.CreateWorldData();
             }
         }
     }
@@ -68,7 +65,8 @@ public class WorldManager : MonoBehaviour
     public float GenerateSeedValue()
     {
         System.Random rand = new System.Random(worldData.seed);
-        float val = rand.Next(-10000, 10000);
+        // Fractional so noise samples never line up with the Perlin lattice
+        float val = (float)((rand.NextDouble() * 20000.0) - 10000.0);
 
         return val;
     }
@@ -78,11 +76,8 @@ public class WorldData
 {
     public bool enableThreading;
 
-    public float scale;
-    public float lacunarity;
-    public float persistence;
-    public int octaves;
     public int seed;
+    public TerrainShapeOptions terrainOptions;
 
     public int chunkWidth;
     public int chunkHeight;
@@ -96,19 +91,12 @@ public class WorldData
     public int loadDistance;
     public int viewDistanceInChunks;
 
-    public int terrainHeight = 50;
-    public int seaLevel = 55;
-
-    public WorldData(bool _enableThreading, float _scale, float _lacunarity, float _persistence, int _octaves, int _seed, int _loadDistance, int _viewDistance)
+    public WorldData(bool _enableThreading, int _seed, TerrainShapeOptions _terrainOptions, int _loadDistance, int _viewDistance)
     {
         enableThreading = _enableThreading;
 
-        scale = _scale;
-        lacunarity = _lacunarity;
-        persistence = _persistence;
-        octaves = _octaves;
-
         seed = _seed;
+        terrainOptions = _terrainOptions;
 
         chunkWidth = 16;
         chunkHeight = 256;

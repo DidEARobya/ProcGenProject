@@ -17,7 +17,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
     WorldManager worldManager;
     WorldData worldData;
+
+    // Seeded offset for the vegetation and lode noise
     float offset;
+
+    private TerrainGenerator _Terrain;
 
     protected float[,] noiseMap;
 
@@ -59,7 +63,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     public object loadThreadLock = new object();
 
     [SerializeField]
-    private int _SpawnSearchRadius = 256;
+    private int _SpawnSearchRadius = 64;
+
+    // How far to look for land when the centre is out at sea
+    [SerializeField]
+    private int _LandSearchRadius = 4096;
 
     // Chunks the player can see at spawn, loading ends once all are drawn
     private readonly List<Chunk> _SpawnChunks = new List<Chunk>();
@@ -95,6 +103,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             chunkWidth = worldData.chunkWidth;
             chunkHeight = worldData.chunkHeight;
 
+            TerrainSettings terrainSettings = TerrainSettingsLoader.Load(chunkHeight);
+            _Terrain = new TerrainGenerator(terrainSettings, worldData.terrainOptions, worldData.seed);
+
             loadDistance = worldData.loadDistance;
             viewDistance = worldData.viewDistanceInChunks;
 
@@ -111,7 +122,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             }
 
             Vector2Int worldCentre = new Vector2Int(voxelCount / 2, voxelCount / 2);
-            Vector3Int spawn = SpawnFinder.FindSpawn(this, worldCentre, _SpawnSearchRadius);
+            Vector3Int spawn = SpawnFinder.FindSpawn(this, worldCentre, _SpawnSearchRadius, _LandSearchRadius);
 
             Debug.Log("ChunkLoader: spawning at " + (spawn.x - worldCentre.x) + ", " + spawn.y + ", " + (spawn.z - worldCentre.y));
 
@@ -542,30 +553,45 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             activeChunks.Remove(lastActive[i]);
         }
     }
+    // Side-effect free, for lookups outside chunk generation
     public int GetVoxel(Vector3Int pos)
     {
-        int voxelValue = 0;
-
-        int xPos = pos.x;
-        int yPos = pos.y; 
-        int zPos = pos.z;
-
-        //Fixed Pass
-
         if (IsVoxelInWorld(pos) == false)
         {
             return 0;
         }
 
-        Vector2Int pos2 = new Vector2Int(xPos, zPos);
+        return GetVoxelValue(pos, GetColumn(new Vector2Int(pos.x, pos.z)), false);
+    }
 
-        float noise = GetHeightNoise(pos2);
+    // Chunk generation only: also queues any structure that grows from this voxel
+    public int GenerateVoxel(Vector3Int pos, TerrainColumn column)
+    {
+        if (IsVoxelInWorld(pos) == false)
+        {
+            return 0;
+        }
 
-        int terrainHeight = GetTerrainHeight(noise);
+        return GetVoxelValue(pos, column, true);
+    }
+
+    public TerrainColumn GetColumn(Vector2Int column)
+    {
+        TerrainSample sample = _Terrain.Sample(column.x, column.y);
+        BiomeData biome = biomes[BiomeSelector.Select(biomes, sample.Temperature, sample.Elevation)];
+
+        return new TerrainColumn(sample.Height, biome);
+    }
+
+    private int GetVoxelValue(Vector3Int pos, TerrainColumn column, bool queueStructures)
+    {
+        int yPos = pos.y;
+        int terrainHeight = column.Height;
+        BiomeData biome = column.Biome;
 
         if (yPos > terrainHeight)
         {
-            if (yPos > worldData.seaLevel)
+            if (yPos > _Terrain.SeaLevel)
             {
                 return 0;
             }
@@ -573,10 +599,10 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return 9;
         }
 
-        BiomeData biome = biomes[Perlin.GetBiomeIndex(pos2, biomes, noise, offset)];
-
         //Terrain Pass
-        if (yPos < terrainHeight - 4)
+        int voxelValue;
+
+        if (yPos < terrainHeight - _Terrain.SubsurfaceDepth)
         {
             voxelValue = 1;
         }
@@ -584,13 +610,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         {
             voxelValue = biome.subSurfaceBlock;
         }
-        else if (yPos == terrainHeight)
-        {
-            voxelValue = biome.surfaceBlock;
-        }
         else
         {
-            return 0;
+            voxelValue = biome.surfaceBlock;
         }
 
         //Lode Pass
@@ -600,7 +622,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             {
                 if (yPos > lode.minHeight && yPos < lode.maxHeight)
                 {
-                    if (Perlin.Get3DPerlin(pos, lode.offset, lode.scale, lode.threshold) == true)
+                    if (Perlin.Get3DPerlin(pos, lode.offset + offset, lode.scale, lode.threshold) == true)
                     {
                         voxelValue = lode.blockID;
                     }
@@ -609,9 +631,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         }
 
         //Vegetation pass
-        if (yPos == terrainHeight && HasVegetation(pos2, biome) == true)
+        if (queueStructures == true && yPos == terrainHeight && HasVegetation(new Vector2Int(pos.x, pos.z), column) == true)
         {
-            Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, offset);
+            Queue<VoxelMod> structure = Structures.GenerateVegetation(biome.vegetationType, pos, biome.minSize, biome.maxSize, worldData.seed);
 
             lock (modifications)
             {
@@ -623,19 +645,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         return voxelValue;
     }
 
-    private float GetHeightNoise(Vector2Int column)
+    private bool HasVegetation(Vector2Int column, TerrainColumn terrain)
     {
-        return Perlin.GetHeightMapPerlin(column, worldData.scale, offset);
-    }
+        BiomeData biome = terrain.Biome;
 
-    private int GetTerrainHeight(float heightNoise)
-    {
-        return Mathf.FloorToInt(worldData.terrainHeight + Mathf.Abs(heightNoise * 30));
-    }
-
-    private bool HasVegetation(Vector2Int column, BiomeData biome)
-    {
-        if (biome.generateVegetation == false)
+        if (biome.generateVegetation == false || terrain.Height < _Terrain.SeaLevel)
         {
             return false;
         }
@@ -651,20 +665,17 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     // Side-effect free terrain queries, safe to call before any chunk exists
     public int GetSurfaceHeight(Vector2Int column)
     {
-        return GetTerrainHeight(GetHeightNoise(column));
+        return _Terrain.Sample(column.x, column.y).Height;
     }
 
     public bool IsUnderWater(Vector2Int column)
     {
-        return GetSurfaceHeight(column) < worldData.seaLevel;
+        return GetSurfaceHeight(column) < _Terrain.SeaLevel;
     }
 
     public bool HasVegetation(Vector2Int column)
     {
-        float heightNoise = GetHeightNoise(column);
-        BiomeData biome = biomes[Perlin.GetBiomeIndex(column, biomes, heightNoise, offset)];
-
-        return HasVegetation(column, biome);
+        return HasVegetation(column, GetColumn(column));
     }
 
     public bool CheckForVoxel(Vector3 pos)

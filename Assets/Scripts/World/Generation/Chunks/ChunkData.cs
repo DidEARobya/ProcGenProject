@@ -28,18 +28,29 @@ public class ChunkData
 
     public int[,,] PopulateVoxelMap()
     {
+        if (voxelMap == null)
+        {
+            return null;
+        }
+
+        // Height and biome depend only on x and z, so work them out once per column
+        TerrainColumn[,] columns = new TerrainColumn[width, width];
+
+        for (int x = 0; x < width; x++)
+        {
+            for (int z = 0; z < width; z++)
+            {
+                columns[x, z] = chunkLoader.GetColumn(new Vector2Int(position.x + x, position.z + z));
+            }
+        }
+
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
                 for (int z = 0; z < width; z++)
                 {
-                    if(voxelMap == null)
-                    {
-                        return null;
-                    }
-
-                    voxelMap[x, y, z] = chunkLoader.GetVoxel(new Vector3Int(x, y, z) + position);
+                    voxelMap[x, y, z] = chunkLoader.GenerateVoxel(new Vector3Int(x, y, z) + position, columns[x, z]);
                 }
             }
         }

@@ -4,28 +4,23 @@ using UnityEngine;
 
 public static class Structures
 { 
-    public static Queue<VoxelMod> GenerateVegetation(int index, Vector3Int position, int minHeight, int maxHeight, float offset)
+    public static Queue<VoxelMod> GenerateVegetation(int index, Vector3Int position, int minHeight, int maxHeight, int seed)
     {
         switch(index)
         {
             case 0:
-                return MakeTree(position, minHeight, maxHeight, offset);
+                return MakeTree(position, minHeight, maxHeight, seed);
             case 1:
-                return MakeCacti(position, minHeight, maxHeight, offset);
+                return MakeCacti(position, minHeight, maxHeight, seed);
         }
 
         return new Queue<VoxelMod>();
     }
-    public static Queue<VoxelMod> MakeTree(Vector3Int position, int minHeight, int maxHeight, float offset)
+    public static Queue<VoxelMod> MakeTree(Vector3Int position, int minHeight, int maxHeight, int seed)
     {
         Queue<VoxelMod> queue = new Queue <VoxelMod>();
 
-        int height = (int)(maxHeight * Perlin.GetVegetationDensityNoise(new Vector2Int(position.x, position.y), offset, 0));
-
-        if(height < minHeight)
-        {
-            height = minHeight;
-        }
+        int height = SeedUtility.HashRange(position.x, position.z, seed, minHeight, maxHeight);
 
         for(int x = -1; x < 2; x++)
         {
@@ -45,16 +40,11 @@ public static class Structures
 
         return queue;
     }
-    public static Queue<VoxelMod> MakeCacti(Vector3Int position, int minHeight, int maxHeight, float offset)
+    public static Queue<VoxelMod> MakeCacti(Vector3Int position, int minHeight, int maxHeight, int seed)
     {
         Queue<VoxelMod> queue = new Queue<VoxelMod>();
 
-        int height = (int)(maxHeight * Perlin.GetVegetationDensityNoise(new Vector2Int(position.x, position.y), offset, 0));
-
-        if (height < minHeight)
-        {
-            height = minHeight;
-        }
+        int height = SeedUtility.HashRange(position.x, position.z, seed, minHeight, maxHeight);
 
         for (int i = 1; i <= height; i++)
         {

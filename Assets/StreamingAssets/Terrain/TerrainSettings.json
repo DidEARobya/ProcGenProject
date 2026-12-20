@@ -1,0 +1,55 @@
+{
+    "SeaLevel": 62,
+    "MinSurfaceHeight": 8,
+    "SoftCapStart": 190,
+    "MaxSurfaceHeight": 232,
+    "SubsurfaceDepth": 4,
+
+    "Warp": { "Amplitude": 40.0, "Frequency": 0.003, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5 },
+
+    "Continentalness": { "FractalType": "FBm", "Frequency": 0.0007, "Octaves": 5, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+    "ContinentalnessCurve": [
+        { "Input": -1, "Output": 24.0 },
+        { "Input": -0.55, "Output": 32.0 },
+        { "Input": -0.3, "Output": 46.0 },
+        { "Input": -0.16, "Output": 57.0 },
+        { "Input": -0.08, "Output": 61.0 },
+        { "Input": 0, "Output": 64.0 },
+        { "Input": 0.2, "Output": 71.0 },
+        { "Input": 0.45, "Output": 80.0 },
+        { "Input": 1, "Output": 92.0 }
+    ],
+
+    "Erosion": { "FractalType": "FBm", "Frequency": 0.0012, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+    "ErosionCurve": [
+        { "Input": -1, "Output": 1.0 },
+        { "Input": -0.3, "Output": 0.95 },
+        { "Input": 0, "Output": 0.55 },
+        { "Input": 0.25, "Output": 0.2 },
+        { "Input": 0.45, "Output": 0.0 }
+    ],
+
+    "Peaks": { "FractalType": "Ridged", "Frequency": 0.0022, "Octaves": 4, "Lacunarity": 2.0, "Gain": 0.45, "WeightedStrength": 0.0 },
+    "PeaksCurve": [
+        { "Input": -1, "Output": -10.0 },
+        { "Input": -0.2, "Output": -4.0 },
+        { "Input": 0.1, "Output": 2.0 },
+        { "Input": 0.35, "Output": 16.0 },
+        { "Input": 0.55, "Output": 42.0 },
+        { "Input": 0.75, "Output": 80.0 },
+        { "Input": 0.9, "Output": 102.0 },
+        { "Input": 1, "Output": 112.0 }
+    ],
+    "MountainLandStart": -0.02,
+    "MountainLandFull": 0.18,
+
+    "Detail": { "FractalType": "FBm", "Frequency": 0.012, "Octaves": 4, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+    "DetailAmplitude": 6.0,
+    "DetailFlatScale": 0.35,
+
+    "Temperature": { "FractalType": "FBm", "Frequency": 0.0009, "Octaves": 3, "Lacunarity": 2.0, "Gain": 0.5, "WeightedStrength": 0.0 },
+    "TemperatureContrast": 1.6,
+
+    "BiomeElevationRange": 40.0,
+    "OceanShiftRange": 0.3
+}

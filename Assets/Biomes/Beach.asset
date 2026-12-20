@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Beach
   m_EditorClassIdentifier: 
   biomeName: Beach
-  tempMin: 0.1
+  tempMin: -1
   tempMax: 1
   heightMin: -1
-  heightMax: 0.2
+  heightMax: 0.05
   surfaceBlock: 4
   subSurfaceBlock: 4
   vegetationType: 0
