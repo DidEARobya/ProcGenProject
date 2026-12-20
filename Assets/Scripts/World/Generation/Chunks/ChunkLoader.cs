@@ -8,48 +8,48 @@ using UnityEngine.XR;
 
 public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 {
-    public static ChunkLoader instance;
+    public static ChunkLoader Instance;
 
-    Transform player;
+    private Transform _Player;
 
     // Biomes from StreamingAssets/Biomes, and the shared rules that override their surface
     private BiomeMap _BiomeMap;
     private SurfaceRules _SurfaceRules;
 
-    WorldManager worldManager;
-    WorldData worldData;
+    private WorldManager _WorldManager;
+    private WorldData _WorldData;
 
     // Seeded offset for the vegetation and lode noise
-    float offset;
+    private float _Offset;
 
     private TerrainGenerator _Terrain;
 
-    protected float[,] noiseMap;
+    protected float[,] NoiseMap;
 
-    protected int chunkCount;
-    protected int voxelCount;
+    protected int ChunkCount;
+    protected int VoxelCount;
 
-    protected int chunkWidth;
-    protected int chunkHeight;
+    protected int ChunkWidth;
+    protected int ChunkHeight;
 
-    protected int loadDistance;
-    protected int viewDistance;
+    protected int LoadDistance;
+    protected int ViewDistance;
 
-    ChunkData[,] chunkData;
-    Chunk[,] chunks;
+    private ChunkData[,] _ChunkData;
+    private Chunk[,] _Chunks;
 
-    List<ChunkVector> activeChunks = new List<ChunkVector>();
-    List<ChunkVector> loadedChunks = new List<ChunkVector>();
+    private List<ChunkVector> _ActiveChunks = new List<ChunkVector>();
+    private List<ChunkVector> _LoadedChunks = new List<ChunkVector>();
 
-    public ChunkVector currentChunk;
-    ChunkVector lastChunk;
+    public ChunkVector CurrentChunk;
+    private ChunkVector _LastChunk;
 
-    public Queue<Chunk> toDraw = new Queue<Chunk>();
-    public List<Chunk> toUpdate = new List<Chunk>();
-    public List<Chunk> toLoad = new List<Chunk>();
+    public Queue<Chunk> ToDraw = new Queue<Chunk>();
+    public List<Chunk> ToUpdate = new List<Chunk>();
+    public List<Chunk> ToLoad = new List<Chunk>();
 
-    Queue<Queue<VoxelMod>> modifications = new Queue<Queue<VoxelMod>>();
-    private bool applyingMods = false;
+    private Queue<Queue<VoxelMod>> _Modifications = new Queue<Queue<VoxelMod>>();
+    private bool _ApplyingMods = false;
 
     // Structure blocks waiting for their chunk's next build, kept until that chunk exists
     private readonly Dictionary<Vector2Int, List<VoxelMod>> _PendingMods = new Dictionary<Vector2Int, List<VoxelMod>>();
@@ -57,11 +57,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     // Structures queued but not yet handed to their chunks
     private int _ModBatchesInFlight;
 
-    Thread chunkUpdateThread;
-    public object updateThreadLock = new object();
+    private Thread _ChunkUpdateThread;
+    public object UpdateThreadLock = new object();
 
-    Thread chunkLoadThread;
-    public object loadThreadLock = new object();
+    private Thread _ChunkLoadThread;
+    public object LoadThreadLock = new object();
 
     [SerializeField]
     private int _SpawnSearchRadius = 64;
@@ -82,88 +82,92 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     // Set in Awake so it's ready before any other script's Start
     private void Awake()
     {
-        if (instance == null)
+        if (Instance != null)
         {
-            instance = this;
+            return;
         }
+
+        Instance = this;
     }
 
     private void Start()
     {
-        if(instance == this)
+        if (Instance != this)
         {
-            worldManager = WorldManager.instance;
-            worldData = worldManager.worldData;
-            player = worldManager.player.transform;
-
-            offset = WorldManager.instance.GenerateSeedValue();
-
-            chunkCount = worldData.worldSizeInChunks;
-            voxelCount = worldData.worldSizeInVoxels;
-
-            chunkWidth = worldData.chunkWidth;
-            chunkHeight = worldData.chunkHeight;
-
-            TerrainSettings terrainSettings = TerrainSettingsLoader.Load(chunkHeight);
-            BiomeDefinition[] biomes = BiomeLoader.Load(chunkHeight, FindBlockId);
-            _BiomeMap = new BiomeMap(biomes, terrainSettings.BiomeBlendWidth, terrainSettings.BiomeBorderJitter);
-            _SurfaceRules = new SurfaceRules(terrainSettings.Surface, terrainSettings.SeaLevel, FindBlockId);
-            _Terrain = new TerrainGenerator(terrainSettings, worldData.terrainOptions, worldData.seed, _BiomeMap);
-
-            loadDistance = worldData.loadDistance;
-            viewDistance = worldData.viewDistanceInChunks;
-
-            chunkData = new ChunkData[chunkCount, chunkCount];
-            chunks = new Chunk[chunkCount, chunkCount];
-
-            if (worldData.enableThreading == true)
-            {
-                chunkUpdateThread = new Thread(new ThreadStart(ThreadedUpdate));
-                chunkUpdateThread.Start();
-
-                chunkLoadThread = new Thread(new ThreadStart(ThreadedLoad));
-                chunkLoadThread.Start();
-            }
-
-            Vector2Int worldCentre = new Vector2Int(voxelCount / 2, voxelCount / 2);
-            Vector3Int spawn = SpawnFinder.FindSpawn(this, worldCentre, _SpawnSearchRadius, _LandSearchRadius);
-
-            Debug.Log("ChunkLoader: spawning at " + (spawn.x - worldCentre.x) + ", " + spawn.y + ", " + (spawn.z - worldCentre.y));
-
-            worldManager.spawnPosition = spawn;
-            worldManager.SpawnPlayer(spawn);
-
-            GenerateSpawnChunks(spawn);
+            return;
         }
+
+        _WorldManager = WorldManager.Instance;
+        _WorldData = _WorldManager.WorldData;
+        _Player = _WorldManager.Player.transform;
+
+        _Offset = WorldManager.Instance.GenerateSeedValue();
+
+        ChunkCount = _WorldData.WorldSizeInChunks;
+        VoxelCount = _WorldData.WorldSizeInVoxels;
+
+        ChunkWidth = _WorldData.ChunkWidth;
+        ChunkHeight = _WorldData.ChunkHeight;
+
+        TerrainSettings terrainSettings = TerrainSettingsLoader.Load(ChunkHeight);
+        BiomeDefinition[] biomes = BiomeLoader.Load(ChunkHeight, FindBlockId);
+        _BiomeMap = new BiomeMap(biomes, terrainSettings.BiomeBlendWidth, terrainSettings.BiomeBorderJitter);
+        _SurfaceRules = new SurfaceRules(terrainSettings.Surface, terrainSettings.SeaLevel, FindBlockId);
+        _Terrain = new TerrainGenerator(terrainSettings, _WorldData.TerrainOptions, _WorldData.Seed, _BiomeMap);
+
+        LoadDistance = _WorldData.LoadDistance;
+        ViewDistance = _WorldData.ViewDistanceInChunks;
+
+        _ChunkData = new ChunkData[ChunkCount, ChunkCount];
+        _Chunks = new Chunk[ChunkCount, ChunkCount];
+
+        if (_WorldData.EnableThreading == true)
+        {
+            _ChunkUpdateThread = new Thread(new ThreadStart(ThreadedUpdate));
+            _ChunkUpdateThread.Start();
+
+            _ChunkLoadThread = new Thread(new ThreadStart(ThreadedLoad));
+            _ChunkLoadThread.Start();
+        }
+
+        Vector2Int worldCentre = new Vector2Int(VoxelCount / 2, VoxelCount / 2);
+        Vector3Int spawn = SpawnFinder.FindSpawn(this, worldCentre, _SpawnSearchRadius, _LandSearchRadius);
+
+        Debug.Log("ChunkLoader: spawning at " + (spawn.x - worldCentre.x) + ", " + spawn.y + ", " + (spawn.z - worldCentre.y));
+
+        _WorldManager.SpawnPosition = spawn;
+        _WorldManager.SpawnPlayer(spawn);
+
+        GenerateSpawnChunks(spawn);
     }
 
     private void Update()
     {
-        currentChunk = GetChunkVectorFromVector3(player.position);
+        CurrentChunk = GetChunkVectorFromVector3(_Player.position);
 
-        if (currentChunk.Equals(lastChunk) == false)
+        if (CurrentChunk.Equals(_LastChunk) == false)
         {
             CheckLoadDistance();
             CheckViewDistance();
-            lastChunk = currentChunk;
+            _LastChunk = CurrentChunk;
         }
 
         DrawNextChunk();
         UpdateLoadingProgress();
 
-        if (worldData.enableThreading == false)
+        if (_WorldData.EnableThreading == false)
         {
-            if (toLoad.Count > 0)
+            if (ToLoad.Count > 0)
             {
                 LoadChunk();
             }
 
-            if (applyingMods == false)
+            if (_ApplyingMods == false)
             {
                 ApplyModifications();
             }
 
-            if (toUpdate.Count > 0)
+            if (ToUpdate.Count > 0)
             {
                 UpdateChunks();
             }
@@ -174,14 +178,14 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     {
         Chunk chunk;
 
-        lock (toDraw)
+        lock (ToDraw)
         {
-            if (toDraw.Count == 0)
+            if (ToDraw.Count == 0)
             {
                 return;
             }
 
-            chunk = toDraw.Dequeue();
+            chunk = ToDraw.Dequeue();
         }
 
         chunk.CreateMesh();
@@ -228,9 +232,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         ChunkVector spawnChunk = GetChunkVectorFromVector3(spawn);
 
         // Same area CheckViewDistance makes visible
-        for(int x = spawnChunk.x - viewDistance; x < spawnChunk.x + viewDistance; x++)
+        for (int x = spawnChunk.X - ViewDistance; x < spawnChunk.X + ViewDistance; x++)
         {
-            for (int z = spawnChunk.z - viewDistance; z < spawnChunk.z + viewDistance; z++)
+            for (int z = spawnChunk.Z - ViewDistance; z < spawnChunk.Z + ViewDistance; z++)
             {
                 if (IsChunkInWorld(new ChunkVector(x, z)) == false)
                 {
@@ -238,36 +242,36 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
                 }
 
                 CreateChunk(x, z);
-                _SpawnChunks.Add(chunks[x, z]);
+                _SpawnChunks.Add(_Chunks[x, z]);
             }
         }
 
-        lastChunk = currentChunk;
+        _LastChunk = CurrentChunk;
     }
     private void CreateChunk(int x, int z)
     {
         ChunkVector vector = new ChunkVector(x, z);
 
-        if(chunkData[x, z] == null)
+        if (_ChunkData[x, z] == null)
         {
-            chunkData[x, z] = new ChunkData(vector, chunkWidth, chunkHeight);
+            _ChunkData[x, z] = new ChunkData(vector, ChunkWidth, ChunkHeight);
         }
 
-        chunks[x, z] = new Chunk(chunkData[x, z]);
+        _Chunks[x, z] = new Chunk(_ChunkData[x, z]);
     }
     private void UpdateChunks()
     {
         Chunk chunk;
 
-        lock (updateThreadLock)
+        lock (UpdateThreadLock)
         {
-            if (toUpdate.Count == 0)
+            if (ToUpdate.Count == 0)
             {
                 return;
             }
 
-            chunk = toUpdate[0];
-            toUpdate.RemoveAt(0);
+            chunk = ToUpdate[0];
+            ToUpdate.RemoveAt(0);
         }
 
         if (chunk == null)
@@ -279,13 +283,13 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         chunk.UpdateChunk();
     }
 
-    void ThreadedUpdate()
+    private void ThreadedUpdate()
     {
-        while(true)
+        while (true)
         {
             ApplyModifications();
 
-            if (toUpdate.Count == 0)
+            if (ToUpdate.Count == 0)
             {
                 Thread.Sleep(1);
                 continue;
@@ -294,11 +298,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             UpdateChunks();
         }
     }
-    void ThreadedLoad()
+    private void ThreadedLoad()
     {
         while (true)
         {
-            if (toLoad.Count == 0)
+            if (ToLoad.Count == 0)
             {
                 Thread.Sleep(1);
                 continue;
@@ -309,33 +313,33 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     }
     private void OnApplicationQuit()
     {
-        if (worldData.enableThreading == true)
+        if (_WorldData.EnableThreading == true)
         {
-            chunkUpdateThread.Abort();
-            chunkLoadThread.Abort();
+            _ChunkUpdateThread.Abort();
+            _ChunkLoadThread.Abort();
         }
     }
     private void OnDisable()
     {
-        if (worldData.enableThreading == true)
+        if (_WorldData.EnableThreading == true)
         {
-            chunkUpdateThread.Abort();
-            chunkLoadThread.Abort();
+            _ChunkUpdateThread.Abort();
+            _ChunkLoadThread.Abort();
         }
     }
     private void LoadChunk()
     {
         Chunk chunk;
 
-        lock (loadThreadLock)
+        lock (LoadThreadLock)
         {
-            if (toLoad.Count == 0)
+            if (ToLoad.Count == 0)
             {
                 return;
             }
 
-            chunk = toLoad[0];
-            toLoad.RemoveAt(0);
+            chunk = ToLoad[0];
+            ToLoad.RemoveAt(0);
         }
 
         if (chunk == null || chunk.LoadChunk() == true)
@@ -343,9 +347,9 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return;
         }
 
-        lock (loadThreadLock)
+        lock (LoadThreadLock)
         {
-            toLoad.Add(chunk);
+            ToLoad.Add(chunk);
         }
     }
     private void ApplyModifications()
@@ -356,14 +360,14 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         {
             Queue<VoxelMod> queue;
 
-            lock (modifications)
+            lock (_Modifications)
             {
-                if (modifications.Count == 0)
+                if (_Modifications.Count == 0)
                 {
                     return;
                 }
 
-                queue = modifications.Dequeue();
+                queue = _Modifications.Dequeue();
             }
 
             touchedChunks.Clear();
@@ -374,7 +378,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
                 {
                     VoxelMod mod = queue.Dequeue();
 
-                    Vector2Int key = new Vector2Int(Mathf.FloorToInt(mod.position.x / (float)chunkWidth), Mathf.FloorToInt(mod.position.z / (float)chunkWidth));
+                    Vector2Int key = new Vector2Int(Mathf.FloorToInt(mod.Position.x / (float)ChunkWidth), Mathf.FloorToInt(mod.Position.z / (float)ChunkWidth));
 
                     if (IsChunkInWorld(new ChunkVector(key.x, key.y)) == false)
                     {
@@ -395,7 +399,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             foreach (Vector2Int key in touchedChunks)
             {
                 // Read once, the main thread can unload the chunk at any point
-                Chunk chunk = chunks[key.x, key.y];
+                Chunk chunk = _Chunks[key.x, key.y];
 
                 // A chunk that doesn't exist yet takes its blocks when it's first built
                 if (chunk != null)
@@ -411,7 +415,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     // Hands a chunk the structure blocks that landed in it, or null if there are none
     public List<VoxelMod> TakeModifications(ChunkVector chunk)
     {
-        Vector2Int key = new Vector2Int(chunk.x, chunk.z);
+        Vector2Int key = new Vector2Int(chunk.X, chunk.Z);
 
         lock (_PendingMods)
         {
@@ -427,10 +431,10 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
     protected ChunkVector GetChunkVectorFromVector3(Vector3 pos)
     {
-        int x = Mathf.FloorToInt(pos.x / chunkWidth);
-        int z = Mathf.FloorToInt(pos.z / chunkWidth);
+        int x = Mathf.FloorToInt(pos.x / ChunkWidth);
+        int z = Mathf.FloorToInt(pos.z / ChunkWidth);
 
-        if (x < 0 || x > worldData.worldSizeInChunks || z < 0 || z > worldData.worldSizeInChunks)
+        if (x < 0 || x > _WorldData.WorldSizeInChunks || z < 0 || z > _WorldData.WorldSizeInChunks)
         {
             return null;
         }
@@ -439,40 +443,40 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     }
     public Chunk GetChunkFromVector3(Vector3 pos)
     {
-        int x = Mathf.FloorToInt(pos.x / chunkWidth);
-        int z = Mathf.FloorToInt(pos.z / chunkWidth);
+        int x = Mathf.FloorToInt(pos.x / ChunkWidth);
+        int z = Mathf.FloorToInt(pos.z / ChunkWidth);
 
-        if(x < 0 || x > worldData.worldSizeInChunks - 1 || z < 0 || z > worldData.worldSizeInChunks - 1)
+        if (x < 0 || x > _WorldData.WorldSizeInChunks - 1 || z < 0 || z > _WorldData.WorldSizeInChunks - 1)
         {
             return null;
         }
 
-        return chunks[x, z];
+        return _Chunks[x, z];
     }
     protected void CheckLoadDistance()
     {
-        ChunkVector chunkVector = GetChunkVectorFromVector3(player.position);
-        lastChunk = currentChunk;
+        ChunkVector chunkVector = GetChunkVectorFromVector3(_Player.position);
+        _LastChunk = CurrentChunk;
 
-        List<ChunkVector> lastLoaded = new List<ChunkVector>(loadedChunks);
-        loadedChunks.Clear();
+        List<ChunkVector> lastLoaded = new List<ChunkVector>(_LoadedChunks);
+        _LoadedChunks.Clear();
 
         List<ChunkVector> toCreate = new List<ChunkVector>();
 
-        for (int x = chunkVector.x - loadDistance; x < chunkVector.x + loadDistance; x++)
+        for (int x = chunkVector.X - LoadDistance; x < chunkVector.X + LoadDistance; x++)
         {
-            for (int z = chunkVector.z - loadDistance; z < chunkVector.z + loadDistance; z++)
+            for (int z = chunkVector.Z - LoadDistance; z < chunkVector.Z + LoadDistance; z++)
             {
                 ChunkVector temp = new ChunkVector(x, z);
 
                 if (IsChunkInWorld(temp))
                 {
-                    if (chunks[x, z] == null)
+                    if (_Chunks[x, z] == null)
                     {
                         toCreate.Add(temp);
                     }
 
-                    loadedChunks.Add(temp);
+                    _LoadedChunks.Add(temp);
 
                     for (int i = 0; i < lastLoaded.Count; i++)
                     {
@@ -491,52 +495,52 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
         foreach (ChunkVector vector in toCreate)
         {
-            CreateChunk(vector.x, vector.z);
+            CreateChunk(vector.X, vector.Z);
         }
 
         for (int i = 0; i < lastLoaded.Count; i++)
         {
-            chunkData[lastLoaded[i].x, lastLoaded[i].z] = chunks[lastLoaded[i].x, lastLoaded[i].z].SaveChunk();
-            chunks[lastLoaded[i].x, lastLoaded[i].z] = null;
-            loadedChunks.Remove(lastLoaded[i]);
+            _ChunkData[lastLoaded[i].X, lastLoaded[i].Z] = _Chunks[lastLoaded[i].X, lastLoaded[i].Z].SaveChunk();
+            _Chunks[lastLoaded[i].X, lastLoaded[i].Z] = null;
+            _LoadedChunks.Remove(lastLoaded[i]);
         }
     }
     private static int GetChunkDistanceSquared(ChunkVector a, ChunkVector b)
     {
-        int x = a.x - b.x;
-        int z = a.z - b.z;
+        int x = a.X - b.X;
+        int z = a.Z - b.Z;
 
         return (x * x) + (z * z);
     }
 
     protected void CheckViewDistance()
     {
-        ChunkVector chunkVector = GetChunkVectorFromVector3(player.position);
-        lastChunk = currentChunk;
+        ChunkVector chunkVector = GetChunkVectorFromVector3(_Player.position);
+        _LastChunk = CurrentChunk;
 
-        List<ChunkVector> lastActive = new List<ChunkVector>(activeChunks);
-        activeChunks.Clear();
+        List<ChunkVector> lastActive = new List<ChunkVector>(_ActiveChunks);
+        _ActiveChunks.Clear();
 
-        for(int x = chunkVector.x - viewDistance; x < chunkVector.x + viewDistance; x++)
+        for (int x = chunkVector.X - ViewDistance; x < chunkVector.X + ViewDistance; x++)
         {
-            for (int z = chunkVector.z - viewDistance; z < chunkVector.z + viewDistance; z++)
+            for (int z = chunkVector.Z - ViewDistance; z < chunkVector.Z + ViewDistance; z++)
             {
                 ChunkVector temp = new ChunkVector(x, z);
 
                 if (IsChunkInWorld(temp))
                 {
-                    if (chunks[x, z] != null)
+                    if (_Chunks[x, z] != null)
                     {
-                        if (chunks[x, z].isActive == false)
+                        if (_Chunks[x, z].IsActive == false)
                         {
-                            chunks[x, z].isActive = true; 
+                            _Chunks[x, z].IsActive = true; 
                         }
 
-                        activeChunks.Add(temp);
+                        _ActiveChunks.Add(temp);
                     }
                 }
 
-                for(int i = 0; i < lastActive.Count; i++)
+                for (int i = 0; i < lastActive.Count; i++)
                 {
                     if (lastActive[i].Equals(temp))
                     {
@@ -549,12 +553,12 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
         for (int i = 0; i < lastActive.Count; i++)
         {
-            if (chunks[lastActive[i].x, lastActive[i].z] != null)
+            if (_Chunks[lastActive[i].X, lastActive[i].Z] != null)
             {
-                chunks[lastActive[i].x, lastActive[i].z].isActive = false;
+                _Chunks[lastActive[i].X, lastActive[i].Z].IsActive = false;
             }
 
-            activeChunks.Remove(lastActive[i]);
+            _ActiveChunks.Remove(lastActive[i]);
         }
     }
     // Side-effect free, for lookups outside chunk generation
@@ -684,7 +688,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
                     continue;
                 }
 
-                if (Perlin.Get3DPerlin(pos, lode.Offset + offset, lode.Scale, lode.Threshold) == true)
+                if (Perlin.Get3DPerlin(pos, lode.Offset + _Offset, lode.Scale, lode.Threshold) == true)
                 {
                     voxelValue = lode.BlockId;
                 }
@@ -695,12 +699,12 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
         if (queueStructures == true && yPos == terrainHeight && HasVegetation(new Vector2Int(pos.x, pos.z), column) == true)
         {
             BiomeVegetation vegetation = biome.Vegetation;
-            Queue<VoxelMod> structure = Structures.GenerateVegetation(vegetation.TypeIndex, pos, vegetation.MinSize, vegetation.MaxSize, worldData.seed);
+            Queue<VoxelMod> structure = Structures.GenerateVegetation(vegetation.TypeIndex, pos, vegetation.MinSize, vegetation.MaxSize, _WorldData.Seed);
 
-            lock (modifications)
+            lock (_Modifications)
             {
                 Interlocked.Increment(ref _ModBatchesInFlight);
-                modifications.Enqueue(structure);
+                _Modifications.Enqueue(structure);
             }
         }
 
@@ -716,12 +720,12 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return false;
         }
 
-        if (Perlin.GetVegetationZoneNoise(column, offset, vegetation.ZoneScale) <= vegetation.ZoneThreshold)
+        if (Perlin.GetVegetationZoneNoise(column, _Offset, vegetation.ZoneScale) <= vegetation.ZoneThreshold)
         {
             return false;
         }
 
-        return Perlin.GetVegetationDensityNoise(column, offset, vegetation.DensityScale) > vegetation.DensityThreshold;
+        return Perlin.GetVegetationDensityNoise(column, _Offset, vegetation.DensityScale) > vegetation.DensityThreshold;
     }
 
     // Biome files name their blocks, matched against the block list without case
@@ -732,11 +736,11 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return -1;
         }
 
-        BlockData[] blocks = worldManager.blockData;
+        BlockData[] blocks = _WorldManager.BlockData;
 
         for (int i = 0; i < blocks.Length; i++)
         {
-            if (string.Equals(blocks[i].blockName, blockName.Trim(), System.StringComparison.OrdinalIgnoreCase) == true)
+            if (string.Equals(blocks[i].BlockName, blockName.Trim(), System.StringComparison.OrdinalIgnoreCase) == true)
             {
                 return i;
             }
@@ -765,17 +769,17 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     {
         ChunkVector vector = new ChunkVector(Vector3Int.FloorToInt(pos));
 
-        if(IsVoxelInWorld(Vector3Int.FloorToInt(pos)) == false)
+        if (IsVoxelInWorld(Vector3Int.FloorToInt(pos)) == false)
         {
             return false;
         }
 
-        if (chunks[vector.x, vector.z] != null && chunks[vector.x, vector.z].isEditable == true)
+        if (_Chunks[vector.X, vector.Z] != null && _Chunks[vector.X, vector.Z].IsEditable == true)
         {
-            return worldManager.blockData[chunks[vector.x, vector.z].GetVoxelFromVector3(Vector3Int.FloorToInt(pos))].isSolid;
+            return _WorldManager.BlockData[_Chunks[vector.X, vector.Z].GetVoxelFromVector3(Vector3Int.FloorToInt(pos))].IsSolid;
         }
 
-        return worldManager.blockData[GetVoxel(Vector3Int.FloorToInt(pos))].isSolid;
+        return _WorldManager.BlockData[GetVoxel(Vector3Int.FloorToInt(pos))].IsSolid;
     }
     public bool CheckForVisibleVoxel(Vector3Int pos)
     {
@@ -786,14 +790,14 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return false;
         }
 
-        Chunk chunk = chunks[vector.x, vector.z];
+        Chunk chunk = _Chunks[vector.X, vector.Z];
 
-        if (chunk != null && chunk.isEditable == true)
+        if (chunk != null && chunk.IsEditable == true)
         {
-            return worldManager.blockData[chunk.GetVoxelFromVector3(pos)].hasVisibleNeighbors;
+            return _WorldManager.BlockData[chunk.GetVoxelFromVector3(pos)].HasVisibleNeighbors;
         }
 
-        return worldManager.blockData[GetVoxel(pos)].hasVisibleNeighbors;
+        return _WorldManager.BlockData[GetVoxel(pos)].HasVisibleNeighbors;
     }
     public bool CheckForWaterVoxel(Vector3Int pos)
     {
@@ -804,21 +808,21 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
             return false;
         }
 
-        Chunk chunk = chunks[vector.x, vector.z];
+        Chunk chunk = _Chunks[vector.X, vector.Z];
 
-        if (chunk != null && chunk.isEditable == true)
+        if (chunk != null && chunk.IsEditable == true)
         {
-            return worldManager.blockData[chunk.GetVoxelFromVector3(pos)].isWater;
+            return _WorldManager.BlockData[chunk.GetVoxelFromVector3(pos)].IsWater;
         }
 
-        return worldManager.blockData[GetVoxel(pos)].isWater;
+        return _WorldManager.BlockData[GetVoxel(pos)].IsWater;
     }
 
     public int GetVoxelFromVector3Int(Vector3Int pos)
     {
         Chunk temp = GetChunkFromVector3(pos);
 
-        if(temp == null)
+        if (temp == null)
         {
             return 0;
         }
@@ -827,7 +831,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     }
     protected bool IsChunkInWorld(ChunkVector pos)
     {
-        if (pos.x >= 0 && pos.x < chunkCount && pos.z >= 0 && pos.z < chunkCount)
+        if (pos.X >= 0 && pos.X < ChunkCount && pos.Z >= 0 && pos.Z < ChunkCount)
         {
             return true;
         }
@@ -836,7 +840,7 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
     }
     protected bool IsVoxelInWorld(Vector3Int pos)
     {
-        if (pos.x >= 0 && pos.x < voxelCount && pos.y >= 0 && pos.y < chunkHeight && pos.z >= 0 && pos.z < voxelCount)
+        if (pos.x >= 0 && pos.x < VoxelCount && pos.y >= 0 && pos.y < ChunkHeight && pos.z >= 0 && pos.z < VoxelCount)
         {
             return true;
         }
@@ -847,13 +851,13 @@ public class ChunkLoader : MonoBehaviour, ITerrainSurface, ILoadingProgress
 
 public class VoxelMod
 {
-    public Vector3Int position;
-    public int id;
+    public Vector3Int Position;
+    public int Id;
 
-    public VoxelMod(Vector3Int _position, int _id)
+    public VoxelMod(Vector3Int position, int id)
     {
-        position = _position;
-        id = _id;
+        Position = position;
+        Id = id;
     }
 }
 

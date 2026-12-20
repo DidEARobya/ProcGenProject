@@ -6,142 +6,147 @@ using System.Text;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.Serialization;
 
 public struct TransformData
 {
-    public Vector3 position;
-    public Quaternion rotation;
+    public Vector3 Position;
+    public Quaternion Rotation;
 }
 public class L_System : MonoBehaviour
 {
+    [FormerlySerializedAs("turtlePrefab")]
     [SerializeField]
-    public GameObject turtlePrefab;
+    public GameObject TurtlePrefab;
 
-    private GameObject turtle;
+    private GameObject _Turtle;
 
-    private GameObject treeSystem;
-    private GameObject sierpinkskiSystem;
-    private GameObject dragonCurveSystem;
+    private GameObject _TreeSystem;
+    private GameObject _SierpinkskiSystem;
+    private GameObject _DragonCurveSystem;
 
+    [FormerlySerializedAs("lineLength")]
     [SerializeField]
-    public float lineLength;
+    public float LineLength;
+    [FormerlySerializedAs("iterations")]
     [SerializeField]
-    public int iterations;
+    public int Iterations;
 
+    [FormerlySerializedAs("lineMaterial")]
     [SerializeField]
-    public Material lineMaterial;
+    public Material LineMaterial;
 
-    private float lineAngle;
-    private string axiom;
+    private float _LineAngle;
+    private string _Axiom;
 
-    private LineRenderer lineRenderer;
+    private LineRenderer _LineRenderer;
 
-    protected Dictionary<char, string> recursionRules;
-    Stack<TransformData> stack;
+    protected Dictionary<char, string> RecursionRules;
+    private Stack<TransformData> _Stack;
 
-    private List<GameObject> lsystems;
+    private List<GameObject> _Lsystems;
 
-    private string modelString;
+    private string _ModelString;
 
     // Start is called before the first frame update
-    void Start()
+    private void Start()
     {
-        lsystems = new List<GameObject>();
+        _Lsystems = new List<GameObject>();
 
-        treeSystem = GenerateRules("Plant");
-        treeSystem.SetActive(false);
-        treeSystem.name = "Tree";
-        lsystems.Add(treeSystem);
+        _TreeSystem = GenerateRules("Plant");
+        _TreeSystem.SetActive(false);
+        _TreeSystem.name = "Tree";
+        _Lsystems.Add(_TreeSystem);
 
-        sierpinkskiSystem = GenerateRules("Sierpinkski");
-        sierpinkskiSystem.SetActive(false);
-        sierpinkskiSystem.name = "Sierpinkski";
-        lsystems.Add(sierpinkskiSystem);
+        _SierpinkskiSystem = GenerateRules("Sierpinkski");
+        _SierpinkskiSystem.SetActive(false);
+        _SierpinkskiSystem.name = "Sierpinkski";
+        _Lsystems.Add(_SierpinkskiSystem);
 
-        dragonCurveSystem = GenerateRules("DragonCurve");
-        dragonCurveSystem.SetActive(false);
-        dragonCurveSystem.name = "Dragon Curve";
-        lsystems.Add(dragonCurveSystem);
+        _DragonCurveSystem = GenerateRules("DragonCurve");
+        _DragonCurveSystem.SetActive(false);
+        _DragonCurveSystem.name = "Dragon Curve";
+        _Lsystems.Add(_DragonCurveSystem);
     }
 
     public void SpawnLSystem(Vector3Int position)
     {
-        int rand = Random.Range(0, lsystems.Count);
+        int rand = Random.Range(0, _Lsystems.Count);
 
-        GameObject lsystem = Instantiate(lsystems[rand], position, Quaternion.identity);
+        GameObject lsystem = Instantiate(_Lsystems[rand], position, Quaternion.identity);
         lsystem.SetActive(true);
-        lsystem.name = lsystems[rand].name;
+        lsystem.name = _Lsystems[rand].name;
 
         Destroy(lsystem, 5f);
     }
 
     private void ResetVariables()
     {
-        turtle = Instantiate(turtlePrefab, turtlePrefab.transform);
+        _Turtle = Instantiate(TurtlePrefab, TurtlePrefab.transform);
 
-        if(turtle.GetComponent<LineRenderer>() != null)
+        if (_Turtle.GetComponent<LineRenderer>() != null)
         {
-            lineRenderer = turtle.GetComponent<LineRenderer>();
+            _LineRenderer = _Turtle.GetComponent<LineRenderer>();
         }
         else
         {
-            lineRenderer = turtle.AddComponent<LineRenderer>();
+            _LineRenderer = _Turtle.AddComponent<LineRenderer>();
         }
 
-        lineRenderer.useWorldSpace = false;
-        lineRenderer.positionCount = 0;
-        lineRenderer.material = lineMaterial;
+        _LineRenderer.useWorldSpace = false;
+        _LineRenderer.positionCount = 0;
+        _LineRenderer.material = LineMaterial;
 
-        lineRenderer.startWidth = 0.2f;
-        lineRenderer.endWidth = 0.2f;
+        _LineRenderer.startWidth = 0.2f;
+        _LineRenderer.endWidth = 0.2f;
 
-        if (stack == null)
+        if (_Stack == null)
         {
-            stack = new Stack<TransformData>();
+            _Stack = new Stack<TransformData>();
         }
 
-        stack.Clear();
+        _Stack.Clear();
 
-        turtle.transform.position = Vector3.zero;
-        turtle.transform.rotation = Quaternion.identity;
+        _Turtle.transform.position = Vector3.zero;
+        _Turtle.transform.rotation = Quaternion.identity;
 
-        if (recursionRules == null)
+        if (RecursionRules == null)
         {
-            recursionRules = new Dictionary<char, string>();
+            RecursionRules = new Dictionary<char, string>();
         }
 
-        recursionRules.Clear();
+        RecursionRules.Clear();
     }
     private GameObject GenerateRules(string ruleSet)
     {
         ResetVariables();
 
-        switch(ruleSet)
+        switch (ruleSet)
         {
             case "Plant":
 
-                modelString = ruleSet;
-                recursionRules.Add('X', "F+[[X]-X]-F[-FX]+X");
-                recursionRules.Add('F', "FF");
+                _ModelString = ruleSet;
+                RecursionRules.Add('X', "F+[[X]-X]-F[-FX]+X");
+                RecursionRules.Add('F', "FF");
 
-                lineAngle = 25;
-                axiom = "X";
+                _LineAngle = 25;
+                _Axiom = "X";
                 break;
             case "Sierpinkski":
-                modelString = ruleSet;
-                recursionRules.Add('F', "F-G+F+G-F");
-                recursionRules.Add('G', "GG");
+                _ModelString = ruleSet;
+                RecursionRules.Add('F', "F-G+F+G-F");
+                RecursionRules.Add('G', "GG");
 
-                lineAngle = 120;
-                axiom = "F-G-G";
+                _LineAngle = 120;
+                _Axiom = "F-G-G";
                 break;
             case "DragonCurve":
-                modelString = ruleSet;
-                recursionRules.Add('F', "F+G");
-                recursionRules.Add('G', "F-G");
+                _ModelString = ruleSet;
+                RecursionRules.Add('F', "F+G");
+                RecursionRules.Add('G', "F-G");
 
-                lineAngle = 90;
-                axiom = "F";
+                _LineAngle = 90;
+                _Axiom = "F";
                 break;
         }
 
@@ -150,16 +155,16 @@ public class L_System : MonoBehaviour
 
     private GameObject GenerateString()
     {
-        string temp = axiom;
+        string temp = _Axiom;
         StringBuilder stringBuilder = new StringBuilder();
 
-        for(int i = 0; i < iterations; i++)
+        for (int i = 0; i < Iterations; i++)
         {
-            foreach(char c in temp)
+            foreach (char c in temp)
             {
-                if(recursionRules.ContainsKey(c))
+                if (RecursionRules.ContainsKey(c))
                 {
-                    stringBuilder.Append(recursionRules[c]);
+                    stringBuilder.Append(RecursionRules[c]);
                 }
                 else
                 {
@@ -180,7 +185,7 @@ public class L_System : MonoBehaviour
     {
         int lrIndex = 0;
 
-        switch(modelString)
+        switch (_ModelString)
         {
             case "Plant":
 
@@ -192,37 +197,37 @@ public class L_System : MonoBehaviour
                             break;
 
                         case 'F':
-                            Vector3 lastPosition = turtle.transform.position;
-                            turtle.transform.Translate(Vector3.up * lineLength);
+                            Vector3 lastPosition = _Turtle.transform.position;
+                            _Turtle.transform.Translate(Vector3.up * LineLength);
 
-                            lineRenderer.positionCount += 2;
-                            lineRenderer.SetPosition(lrIndex, lastPosition);
-                            lineRenderer.SetPosition(lrIndex + 1, turtle.transform.position);
+                            _LineRenderer.positionCount += 2;
+                            _LineRenderer.SetPosition(lrIndex, lastPosition);
+                            _LineRenderer.SetPosition(lrIndex + 1, _Turtle.transform.position);
 
                             lrIndex++;
                             break;
 
                         case '+':
-                            turtle.transform.Rotate(new Vector3(0, 0, lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, _LineAngle));
                             break;
 
                         case '-':
-                            turtle.transform.Rotate(new Vector3(0, 0, -lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, -_LineAngle));
                             break;
 
                         case '[':
                             TransformData turtlePos = new TransformData();
-                            turtlePos.position = turtle.transform.position;
-                            turtlePos.rotation = turtle.transform.rotation;
+                            turtlePos.Position = _Turtle.transform.position;
+                            turtlePos.Rotation = _Turtle.transform.rotation;
 
-                            stack.Push(turtlePos);
+                            _Stack.Push(turtlePos);
                             break;
 
                         case ']':
-                            TransformData lastPos = stack.Pop();
+                            TransformData lastPos = _Stack.Pop();
 
-                            turtle.transform.position = lastPos.position;
-                            turtle.transform.rotation = lastPos.rotation;
+                            _Turtle.transform.position = lastPos.Position;
+                            _Turtle.transform.rotation = lastPos.Rotation;
                             break;
 
                     }
@@ -236,33 +241,33 @@ public class L_System : MonoBehaviour
                     switch (c)
                     {
                         case 'F':
-                            Vector3 lastPosition = turtle.transform.position;
-                            turtle.transform.Translate(Vector3.up * lineLength);
+                            Vector3 lastPosition = _Turtle.transform.position;
+                            _Turtle.transform.Translate(Vector3.up * LineLength);
 
-                            lineRenderer.positionCount += 2;
-                            lineRenderer.SetPosition(lrIndex, lastPosition);
-                            lineRenderer.SetPosition(lrIndex + 1, turtle.transform.position);
+                            _LineRenderer.positionCount += 2;
+                            _LineRenderer.SetPosition(lrIndex, lastPosition);
+                            _LineRenderer.SetPosition(lrIndex + 1, _Turtle.transform.position);
 
                             lrIndex++;
                             break;
 
                         case 'G':
-                            Vector3 lastPos = turtle.transform.position;
-                            turtle.transform.Translate(Vector3.up * lineLength);
+                            Vector3 lastPos = _Turtle.transform.position;
+                            _Turtle.transform.Translate(Vector3.up * LineLength);
 
-                            lineRenderer.positionCount += 2;
-                            lineRenderer.SetPosition(lrIndex, lastPos);
-                            lineRenderer.SetPosition(lrIndex + 1, turtle.transform.position);
+                            _LineRenderer.positionCount += 2;
+                            _LineRenderer.SetPosition(lrIndex, lastPos);
+                            _LineRenderer.SetPosition(lrIndex + 1, _Turtle.transform.position);
 
                             lrIndex++;
                             break;
 
                         case '+':
-                            turtle.transform.Rotate(new Vector3(0, 0, -lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, -_LineAngle));
                             break;
 
                         case '-':
-                            turtle.transform.Rotate(new Vector3(0, 0, lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, _LineAngle));
                             break;
 
                     }
@@ -276,33 +281,33 @@ public class L_System : MonoBehaviour
                     switch (c)
                     {
                         case 'F':
-                            Vector3 lastPosition = turtle.transform.position;
-                            turtle.transform.Translate(Vector3.up * lineLength);
+                            Vector3 lastPosition = _Turtle.transform.position;
+                            _Turtle.transform.Translate(Vector3.up * LineLength);
 
-                            lineRenderer.positionCount += 2;
-                            lineRenderer.SetPosition(lrIndex, lastPosition);
-                            lineRenderer.SetPosition(lrIndex + 1, turtle.transform.position);
+                            _LineRenderer.positionCount += 2;
+                            _LineRenderer.SetPosition(lrIndex, lastPosition);
+                            _LineRenderer.SetPosition(lrIndex + 1, _Turtle.transform.position);
 
                             lrIndex++;
                             break;
 
                         case 'G':
-                            Vector3 lastPos = turtle.transform.position;
-                            turtle.transform.Translate(Vector3.up * lineLength);
+                            Vector3 lastPos = _Turtle.transform.position;
+                            _Turtle.transform.Translate(Vector3.up * LineLength);
 
-                            lineRenderer.positionCount += 2;
-                            lineRenderer.SetPosition(lrIndex, lastPos);
-                            lineRenderer.SetPosition(lrIndex + 1, turtle.transform.position);
+                            _LineRenderer.positionCount += 2;
+                            _LineRenderer.SetPosition(lrIndex, lastPos);
+                            _LineRenderer.SetPosition(lrIndex + 1, _Turtle.transform.position);
 
                             lrIndex++;
                             break;
 
                         case '+':
-                            turtle.transform.Rotate(new Vector3(0, 0, -lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, -_LineAngle));
                             break;
 
                         case '-':
-                            turtle.transform.Rotate(new Vector3(0, 0, lineAngle));
+                            _Turtle.transform.Rotate(new Vector3(0, 0, _LineAngle));
                             break;
 
                     }
@@ -311,7 +316,7 @@ public class L_System : MonoBehaviour
                 break;
         }
 
-        return turtle;
+        return _Turtle;
     }
 #endregion
 }

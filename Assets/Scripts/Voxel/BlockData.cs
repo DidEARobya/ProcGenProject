@@ -2,46 +2,61 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Serialization;
 
 [System.Serializable]
 public class BlockData
 {
-    public string blockName;
+    [FormerlySerializedAs("blockName")]
+    public string BlockName;
 
-    public bool isWater;
-    public bool isSolid;
-    public bool hasVisibleNeighbors;
+    [FormerlySerializedAs("isWater")]
+    public bool IsWater;
+    [FormerlySerializedAs("isSolid")]
+    public bool IsSolid;
+    [FormerlySerializedAs("hasVisibleNeighbors")]
+    public bool HasVisibleNeighbors;
 
-    public int farmedBlock;
-    public Sprite displayImage;
-    public int stackSize;
+    [FormerlySerializedAs("farmedBlock")]
+    public int FarmedBlock;
+    [FormerlySerializedAs("displayImage")]
+    public Sprite DisplayImage;
+    [FormerlySerializedAs("stackSize")]
+    public int StackSize;
 
-    public float destroyTime;
+    [FormerlySerializedAs("destroyTime")]
+    public float DestroyTime;
 
+    [FormerlySerializedAs("backFaceTexture")]
     [Header("Texture Values")]
-    public int backFaceTexture;
-    public int frontFaceTexture;
-    public int topFaceTexture;
-    public int bottomFaceTexture;
-    public int leftFaceTexture;
-    public int rightFaceTexture;
+    public int BackFaceTexture;
+    [FormerlySerializedAs("frontFaceTexture")]
+    public int FrontFaceTexture;
+    [FormerlySerializedAs("topFaceTexture")]
+    public int TopFaceTexture;
+    [FormerlySerializedAs("bottomFaceTexture")]
+    public int BottomFaceTexture;
+    [FormerlySerializedAs("leftFaceTexture")]
+    public int LeftFaceTexture;
+    [FormerlySerializedAs("rightFaceTexture")]
+    public int RightFaceTexture;
 
     public int GetTextureID(int faceIndex)
     {
         switch(faceIndex)
         {
             case 0:
-                return backFaceTexture;
+                return BackFaceTexture;
             case 1:
-                return frontFaceTexture;
+                return FrontFaceTexture;
             case 2:
-                return topFaceTexture;
+                return TopFaceTexture;
             case 3:
-                return bottomFaceTexture;
+                return BottomFaceTexture;
             case 4:
-                return leftFaceTexture;
+                return LeftFaceTexture;
             case 5:
-                return rightFaceTexture;
+                return RightFaceTexture;
 
         }
 

@@ -11,7 +11,7 @@ public static class VoxelData
         get { return 1f / TextureAtlasSize; }
     }
 
-    public static readonly Vector3Int[] voxelVerts = new Vector3Int[8]
+    public static readonly Vector3Int[] VoxelVerts = new Vector3Int[8]
     {
         new Vector3Int(0, 0, 0),
         new Vector3Int(1, 0, 0),
@@ -23,7 +23,7 @@ public static class VoxelData
         new Vector3Int(0, 1, 1)
     };
 
-    public static readonly Vector3Int[] faceChecks = new Vector3Int[6]
+    public static readonly Vector3Int[] FaceChecks = new Vector3Int[6]
     {
         new Vector3Int(0, 0, -1),
         new Vector3Int(0, 0, 1),
@@ -33,7 +33,7 @@ public static class VoxelData
         new Vector3Int(1, 0, 0)
     };
 
-    public static readonly int[,] voxelTris = new int[6, 4]
+    public static readonly int[,] VoxelTris = new int[6, 4]
     {
         //Back, Front, Top, Bottom, Left, Right
 
@@ -45,7 +45,7 @@ public static class VoxelData
         {1, 2, 5, 6}  //Right Face
     };
 
-    public static readonly Vector2[] voxelUvs = new Vector2[4]
+    public static readonly Vector2[] VoxelUvs = new Vector2[4]
     {
         new Vector2(0.0f, 0.0f),
         new Vector2(0.0f, 1.0f),

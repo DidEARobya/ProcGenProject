@@ -2,72 +2,74 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class DebugScreen : MonoBehaviour
 {
-    protected WorldManager worldManager;
-    protected WorldData worldData;
-    protected ChunkLoader chunkLoader;
-    protected PlayerController playerController;
+    protected WorldManager WorldManager;
+    protected WorldData WorldData;
+    protected ChunkLoader ChunkLoader;
+    protected PlayerController PlayerController;
 
+    [FormerlySerializedAs("text")]
     [SerializeField]
-    public TextMeshProUGUI text;
-    private GameObject textObject;
+    public TextMeshProUGUI Text;
+    private GameObject _TextObject;
 
-    float frameRate;
-    float timer;
+    private float _FrameRate;
+    private float _Timer;
 
-    int halfWorldSizeInChunks;
-    int halfWorldSizeInVoxels;
+    private int _HalfWorldSizeInChunks;
+    private int _HalfWorldSizeInVoxels;
 
     private void Start()
     {
-        worldManager = WorldManager.instance;
-        worldData = worldManager.worldData;
-        chunkLoader = worldManager.gameObject.GetComponent<ChunkLoader>();
-        playerController = worldManager.player.GetComponent<PlayerController>();
+        WorldManager = WorldManager.Instance;
+        WorldData = WorldManager.WorldData;
+        ChunkLoader = WorldManager.gameObject.GetComponent<ChunkLoader>();
+        PlayerController = WorldManager.Player.GetComponent<PlayerController>();
 
-        halfWorldSizeInChunks = worldData.worldSizeInChunks / 2;
-        halfWorldSizeInVoxels = worldData.worldSizeInVoxels / 2;
+        _HalfWorldSizeInChunks = WorldData.WorldSizeInChunks / 2;
+        _HalfWorldSizeInVoxels = WorldData.WorldSizeInVoxels / 2;
 
-        textObject = text.gameObject;
+        _TextObject = Text.gameObject;
     }
 
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.F3))
         {
-            textObject.SetActive(!textObject.activeSelf);
+            _TextObject.SetActive(_TextObject.activeSelf == false);
         }
 
-        timer += Time.deltaTime;
+        _Timer += Time.deltaTime;
 
-        if (timer > 1)
+        if (_Timer > 1)
         {
-            frameRate = (int)(1f / Time.unscaledDeltaTime);
-            timer = 0;
+            _FrameRate = (int)(1f / Time.unscaledDeltaTime);
+            _Timer = 0;
         }
 
-        if (textObject.activeSelf == false)
+        if (_TextObject.activeSelf == false)
         {
             return;
         }
 
         string debugText = "Debugging...";
         debugText += "\n\n";
-        debugText += "Threading: " + worldData.enableThreading.ToString();
+        debugText += "Threading: " + WorldData.EnableThreading.ToString();
         debugText += "\n";
-        debugText += frameRate.ToString() + " fps";
+        debugText += _FrameRate.ToString() + " fps";
         debugText += "\n\n";
-        debugText += "XYZ: " + Mathf.FloorToInt((worldManager.player.transform.position.x) - halfWorldSizeInVoxels) + "," + Mathf.FloorToInt(worldManager.player.transform.position.y) + "," + Mathf.FloorToInt((worldManager.player.transform.position.z) - halfWorldSizeInVoxels);
+        debugText += "XYZ: " + Mathf.FloorToInt((WorldManager.Player.transform.position.x) - _HalfWorldSizeInVoxels) + "," + Mathf.FloorToInt(WorldManager.Player.transform.position.y) + "," + Mathf.FloorToInt((WorldManager.Player.transform.position.z) - _HalfWorldSizeInVoxels);
         debugText += "\n\n";
 
-        if(chunkLoader.currentChunk != null)
+        if (ChunkLoader.CurrentChunk != null)
         {
             debugText += "Chunk - XZ: ";
-            debugText += (chunkLoader.currentChunk.x - halfWorldSizeInChunks).ToString() + "," + (chunkLoader.currentChunk.z - halfWorldSizeInChunks).ToString();
+            debugText += (ChunkLoader.CurrentChunk.X - _HalfWorldSizeInChunks).ToString() + "," + (ChunkLoader.CurrentChunk.Z - _HalfWorldSizeInChunks).ToString();
         }
 
-        text.text = debugText;
+        Text.text = debugText;
     }
 }

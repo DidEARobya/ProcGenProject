@@ -23,7 +23,7 @@ public static class Structures
 
     public static Queue<VoxelMod> GenerateVegetation(int index, Vector3Int position, int minHeight, int maxHeight, int seed)
     {
-        switch(index)
+        switch (index)
         {
             case 0:
                 return MakeTree(position, minHeight, maxHeight, seed);
@@ -35,11 +35,11 @@ public static class Structures
     }
     public static Queue<VoxelMod> MakeTree(Vector3Int position, int minHeight, int maxHeight, int seed)
     {
-        Queue<VoxelMod> queue = new Queue <VoxelMod>();
+        Queue<VoxelMod> queue = new Queue<VoxelMod>();
 
         int height = SeedUtility.HashRange(position.x, position.z, seed, minHeight, maxHeight);
 
-        for(int x = -1; x < 2; x++)
+        for (int x = -1; x < 2; x++)
         {
             for (int y = -1; y < 4; y++)
             {

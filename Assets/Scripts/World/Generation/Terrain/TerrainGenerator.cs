@@ -23,14 +23,14 @@ public readonly struct TerrainSample
 // Height map terrain from layered noise. Sampling never writes state, so it's safe across threads
 public class TerrainGenerator
 {
-    private const int WarpSalt = 1;
-    private const int ContinentalnessSalt = 2;
-    private const int ErosionSalt = 3;
-    private const int PeaksSalt = 4;
-    private const int DetailSalt = 5;
-    private const int TemperatureSalt = 6;
-    private const int HumiditySalt = 7;
-    private const int SurfaceSalt = 8;
+    private const int _WarpSalt = 1;
+    private const int _ContinentalnessSalt = 2;
+    private const int _ErosionSalt = 3;
+    private const int _PeaksSalt = 4;
+    private const int _DetailSalt = 5;
+    private const int _TemperatureSalt = 6;
+    private const int _HumiditySalt = 7;
+    private const int _SurfaceSalt = 8;
 
     private readonly TerrainSettings _Settings;
 
@@ -74,16 +74,16 @@ public class TerrainGenerator
 
         float frequencyScale = 1f / shape.TerrainScale;
 
-        _Warp = CreateWarp(settings.Warp, SeedUtility.Derive(seed, WarpSalt), frequencyScale);
-        _Continentalness = CreateNoise(settings.Continentalness, SeedUtility.Derive(seed, ContinentalnessSalt), frequencyScale);
-        _Erosion = CreateNoise(settings.Erosion, SeedUtility.Derive(seed, ErosionSalt), frequencyScale);
-        _Peaks = CreateNoise(settings.Peaks, SeedUtility.Derive(seed, PeaksSalt), frequencyScale);
-        _Detail = CreateNoise(settings.Detail, SeedUtility.Derive(seed, DetailSalt), frequencyScale);
-        _Temperature = CreateNoise(settings.Temperature, SeedUtility.Derive(seed, TemperatureSalt), frequencyScale);
-        _Humidity = CreateNoise(settings.Humidity, SeedUtility.Derive(seed, HumiditySalt), frequencyScale);
+        _Warp = CreateWarp(settings.Warp, SeedUtility.Derive(seed, _WarpSalt), frequencyScale);
+        _Continentalness = CreateNoise(settings.Continentalness, SeedUtility.Derive(seed, _ContinentalnessSalt), frequencyScale);
+        _Erosion = CreateNoise(settings.Erosion, SeedUtility.Derive(seed, _ErosionSalt), frequencyScale);
+        _Peaks = CreateNoise(settings.Peaks, SeedUtility.Derive(seed, _PeaksSalt), frequencyScale);
+        _Detail = CreateNoise(settings.Detail, SeedUtility.Derive(seed, _DetailSalt), frequencyScale);
+        _Temperature = CreateNoise(settings.Temperature, SeedUtility.Derive(seed, _TemperatureSalt), frequencyScale);
+        _Humidity = CreateNoise(settings.Humidity, SeedUtility.Derive(seed, _HumiditySalt), frequencyScale);
 
         // Surface detail is block scale, so it ignores the terrain scale option
-        _Surface = CreateNoise(settings.SurfaceNoise, SeedUtility.Derive(seed, SurfaceSalt), 1f);
+        _Surface = CreateNoise(settings.SurfaceNoise, SeedUtility.Derive(seed, _SurfaceSalt), 1f);
 
         _ContinentalnessCurve = new HeightCurve(settings.ContinentalnessCurve);
         _ErosionCurve = new HeightCurve(settings.ErosionCurve);

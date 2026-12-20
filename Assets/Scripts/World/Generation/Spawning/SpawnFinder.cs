@@ -10,16 +10,16 @@ public interface ITerrainSurface
 public static class SpawnFinder
 {
     // Leaves reach one block out from a trunk, so keep trunks two away
-    private const int VegetationClearance = 2;
+    private const int _VegetationClearance = 2;
 
     // The player's collision box touches its own column and the next one in +x and +z
-    private const int FootprintSize = 2;
+    private const int _FootprintSize = 2;
 
     // A one block step only meets the player's feet, anything higher would be at head height
-    private const int MaxStepUp = 1;
+    private const int _MaxStepUp = 1;
 
     // Distance between columns checked while looking for land far out at sea
-    private const int LandSearchStep = 16;
+    private const int _LandSearchStep = 16;
 
     // Returns the block the player's feet occupy, standing on the nearest valid surface to the centre
     public static Vector3Int FindSpawn(ITerrainSurface terrain, Vector2Int centre, int maxRadius, int landSearchRadius)
@@ -94,11 +94,11 @@ public static class SpawnFinder
     {
         land = centre;
 
-        for (int radius = LandSearchStep; radius <= maxRadius; radius += LandSearchStep)
+        for (int radius = _LandSearchStep; radius <= maxRadius; radius += _LandSearchStep)
         {
-            for (int x = -radius; x <= radius; x += LandSearchStep)
+            for (int x = -radius; x <= radius; x += _LandSearchStep)
             {
-                for (int z = -radius; z <= radius; z += LandSearchStep)
+                for (int z = -radius; z <= radius; z += _LandSearchStep)
                 {
                     bool isOnRing = Mathf.Abs(x) == radius || Mathf.Abs(z) == radius;
 
@@ -130,20 +130,20 @@ public static class SpawnFinder
 
         int height = terrain.GetSurfaceHeight(column);
 
-        for (int x = 0; x < FootprintSize; x++)
+        for (int x = 0; x < _FootprintSize; x++)
         {
-            for (int z = 0; z < FootprintSize; z++)
+            for (int z = 0; z < _FootprintSize; z++)
             {
-                if (terrain.GetSurfaceHeight(column + new Vector2Int(x, z)) > height + MaxStepUp)
+                if (terrain.GetSurfaceHeight(column + new Vector2Int(x, z)) > height + _MaxStepUp)
                 {
                     return false;
                 }
             }
         }
 
-        for (int x = -VegetationClearance; x <= VegetationClearance; x++)
+        for (int x = -_VegetationClearance; x <= _VegetationClearance; x++)
         {
-            for (int z = -VegetationClearance; z <= VegetationClearance; z++)
+            for (int z = -_VegetationClearance; z <= _VegetationClearance; z++)
             {
                 if (terrain.HasVegetation(column + new Vector2Int(x, z)) == true)
                 {

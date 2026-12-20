@@ -7,36 +7,36 @@ using UnityEngine;
 
 public class Chunk
 {
-    public ChunkVector mapPosition;
-    public ChunkData data;
+    public ChunkVector MapPosition;
+    public ChunkData Data;
 
-    GameObject chunkObject;
-    public Vector3Int position;
+    private GameObject _ChunkObject;
+    public Vector3Int Position;
 
-    MeshFilter meshFilter;
-    Renderer meshRenderer;
+    private MeshFilter _MeshFilter;
+    private Renderer _MeshRenderer;
 
-    WorldManager worldManager;
-    WorldData worldData;
+    private WorldManager _WorldManager;
+    private WorldData _WorldData;
 
-    ChunkLoader chunkLoader;
+    private ChunkLoader _ChunkLoader;
 
-    protected int width;
-    protected int height;
+    protected int Width;
+    protected int Height;
 
-    int vIndex = 0;
+    private int _VIndex = 0;
 
-    Material[] materials = new Material[3];
-    private List<Vector3> verts = new List<Vector3>();
-    private List<int> tris = new List<int>();
-    private List<int> transparentTris = new List<int>();
-    private List<int> waterTris = new List<int>();
-    private List<Vector2> uvs = new List<Vector2>();
-    private List<Vector3> normals = new List<Vector3>();
+    private Material[] _Materials = new Material[3];
+    private List<Vector3> _Verts = new List<Vector3>();
+    private List<int> _Tris = new List<int>();
+    private List<int> _TransparentTris = new List<int>();
+    private List<int> _WaterTris = new List<int>();
+    private List<Vector2> _Uvs = new List<Vector2>();
+    private List<Vector3> _Normals = new List<Vector3>();
 
-    public int[,,] voxelMap;
-    private bool _isActive;
-    private volatile bool isMapPopulated;
+    public int[,,] VoxelMap;
+    private bool _IsActive;
+    private volatile bool _IsMapPopulated;
 
     private Mesh _Mesh;
     private readonly object _MeshLock = new object();
@@ -51,47 +51,47 @@ public class Chunk
     private int _BuiltFor;
     private int _DrawnFor;
 
-    public Chunk(ChunkData _data)
+    public Chunk(ChunkData data)
     {
-        data = _data;
-        width = data.width;
-        height = data.height;
-        mapPosition = data.mapPosition;
+        Data = data;
+        Width = Data.Width;
+        Height = Data.Height;
+        MapPosition = Data.MapPosition;
 
-        worldManager = WorldManager.instance;
-        worldData = worldManager.worldData;
-        chunkLoader = ChunkLoader.instance;
+        _WorldManager = WorldManager.Instance;
+        _WorldData = _WorldManager.WorldData;
+        _ChunkLoader = ChunkLoader.Instance;
 
-        chunkObject = new GameObject();
-        chunkObject.transform.SetParent(worldManager.transform);
-        chunkObject.transform.position = new Vector3(mapPosition.x * width, 0f, mapPosition.z * width);
-        chunkObject.name = "Chunk: " + chunkObject.transform.position.x + "_" + chunkObject.transform.position.z;
+        _ChunkObject = new GameObject();
+        _ChunkObject.transform.SetParent(_WorldManager.transform);
+        _ChunkObject.transform.position = new Vector3(MapPosition.X * Width, 0f, MapPosition.Z * Width);
+        _ChunkObject.name = "Chunk: " + _ChunkObject.transform.position.x + "_" + _ChunkObject.transform.position.z;
 
-        chunkObject.SetActive(false);
-        _isActive = false;
+        _ChunkObject.SetActive(false);
+        _IsActive = false;
 
-        position = Vector3Int.FloorToInt(chunkObject.transform.position);
-        data.position = position;
+        Position = Vector3Int.FloorToInt(_ChunkObject.transform.position);
+        Data.Position = Position;
 
-        meshFilter = chunkObject.AddComponent<MeshFilter>();
-        meshRenderer = chunkObject.AddComponent<MeshRenderer>();
+        _MeshFilter = _ChunkObject.AddComponent<MeshFilter>();
+        _MeshRenderer = _ChunkObject.AddComponent<MeshRenderer>();
 
-        materials[0] = worldManager.blockMaterial;
-        materials[1] = worldManager.transparentBlockMaterial;
-        materials[2] = worldManager.waterMaterial;
+        _Materials[0] = _WorldManager.BlockMaterial;
+        _Materials[1] = _WorldManager.TransparentBlockMaterial;
+        _Materials[2] = _WorldManager.WaterMaterial;
 
-        meshRenderer.materials = materials;
+        _MeshRenderer.materials = _Materials;
 
-        lock (chunkLoader.loadThreadLock)
+        lock (_ChunkLoader.LoadThreadLock)
         {
-            chunkLoader.toLoad.Add(this);
+            _ChunkLoader.ToLoad.Add(this);
         }
     }
 
     public void UpdateChunk()
     {
         // LoadChunk queues an update once the map is ready
-        if (isMapPopulated == false)
+        if (_IsMapPopulated == false)
         {
             return;
         }
@@ -107,13 +107,13 @@ public class Chunk
 
             ClearMeshData();
 
-            for (int x = 0; x < width; x++)
+            for (int x = 0; x < Width; x++)
             {
-                for (int y = 0; y < height; y++)
+                for (int y = 0; y < Height; y++)
                 {
-                    for (int z = 0; z < width; z++)
+                    for (int z = 0; z < Width; z++)
                     {
-                        if (worldManager.blockData[voxelMap[x, y, z]].isSolid == true)
+                        if (_WorldManager.BlockData[VoxelMap[x, y, z]].IsSolid == true)
                         {
                             AddVoxel(new Vector3Int(x, y, z));
                         }
@@ -124,15 +124,15 @@ public class Chunk
 
         _IsBuilt = true;
 
-        lock (chunkLoader.toDraw)
+        lock (_ChunkLoader.ToDraw)
         {
-            chunkLoader.toDraw.Enqueue(this);
+            _ChunkLoader.ToDraw.Enqueue(this);
         }
     }
 
     private void ApplyModifications()
     {
-        List<VoxelMod> mods = chunkLoader.TakeModifications(mapPosition);
+        List<VoxelMod> mods = _ChunkLoader.TakeModifications(MapPosition);
 
         if (mods == null)
         {
@@ -141,14 +141,14 @@ public class Chunk
 
         foreach (VoxelMod mod in mods)
         {
-            Vector3Int local = mod.position - position;
+            Vector3Int local = mod.Position - Position;
 
-            if (isVoxelInChunk(local.x, local.y, local.z) == false)
+            if (IsVoxelInChunk(local.x, local.y, local.z) == false)
             {
                 continue;
             }
 
-            voxelMap[local.x, local.y, local.z] = mod.id;
+            VoxelMap[local.x, local.y, local.z] = mod.Id;
         }
     }
 
@@ -157,45 +157,45 @@ public class Chunk
     {
         Interlocked.Increment(ref _RebuildsQueued);
 
-        lock (chunkLoader.updateThreadLock)
+        lock (_ChunkLoader.UpdateThreadLock)
         {
-            if (chunkLoader.toUpdate.Contains(this) == true)
+            if (_ChunkLoader.ToUpdate.Contains(this) == true)
             {
                 return;
             }
 
             // Visible chunks skip the queue of first builds, the rest wait their turn so builds aren't starved
-            if (_isActive == true)
+            if (_IsActive == true)
             {
-                chunkLoader.toUpdate.Insert(0, this);
+                _ChunkLoader.ToUpdate.Insert(0, this);
                 return;
             }
 
-            chunkLoader.toUpdate.Add(this);
+            _ChunkLoader.ToUpdate.Add(this);
         }
     }
 
     public bool LoadChunk()
     {
-        if(data.isLoaded == false)
+        if (Data.IsLoaded == false)
         {
-            voxelMap = data.PopulateVoxelMap();
+            VoxelMap = Data.PopulateVoxelMap();
         }
         else
         {
-            voxelMap = data.voxelMap;
+            VoxelMap = Data.VoxelMap;
         }
 
-        if (voxelMap == null)
+        if (VoxelMap == null)
         {
             return false;
         }
 
-        isMapPopulated = true;
+        _IsMapPopulated = true;
 
-        lock (chunkLoader.updateThreadLock)
+        lock (_ChunkLoader.UpdateThreadLock)
         {
-            chunkLoader.toUpdate.Add(this);
+            _ChunkLoader.ToUpdate.Add(this);
         }
 
         return true;
@@ -207,12 +207,12 @@ public class Chunk
         int y = pos.y;
         int z = pos.z;
 
-        if (isVoxelInChunk(x, y, z) == false)
+        if (IsVoxelInChunk(x, y, z) == false)
         {
-            return chunkLoader.CheckForVisibleVoxel(pos + position);
+            return _ChunkLoader.CheckForVisibleVoxel(pos + Position);
         }
 
-        return WorldManager.instance.blockData[voxelMap[x, y, z]].hasVisibleNeighbors;
+        return WorldManager.Instance.BlockData[VoxelMap[x, y, z]].HasVisibleNeighbors;
     }
 
     protected bool CheckVoxelIsWater(Vector3Int pos)
@@ -221,12 +221,12 @@ public class Chunk
         int y = pos.y;
         int z = pos.z;
 
-        if (isVoxelInChunk(x, y, z) == false)
+        if (IsVoxelInChunk(x, y, z) == false)
         {
-            return chunkLoader.CheckForWaterVoxel(pos + position);
+            return _ChunkLoader.CheckForWaterVoxel(pos + Position);
         }
 
-        return WorldManager.instance.blockData[voxelMap[x, y, z]].isWater;
+        return WorldManager.Instance.BlockData[VoxelMap[x, y, z]].IsWater;
     }
     public int GetVoxelFromVector3(Vector3Int pos)
     {
@@ -234,15 +234,15 @@ public class Chunk
         int y = pos.y;
         int z = pos.z;
 
-        x -= position.x;
-        z -= position.z;
+        x -= Position.x;
+        z -= Position.z;
 
-        if(x < 0 || x > worldData.worldSizeInVoxels || z < 0 || z > worldData.worldSizeInVoxels || y > worldData.chunkHeight)
+        if (x < 0 || x > _WorldData.WorldSizeInVoxels || z < 0 || z > _WorldData.WorldSizeInVoxels || y > _WorldData.ChunkHeight)
         {
             return 0;
         }
 
-        return voxelMap[x, y, z];
+        return VoxelMap[x, y, z];
     }
     protected void AddVoxel(Vector3Int pos)
     {
@@ -250,14 +250,14 @@ public class Chunk
         int y = pos.y;
         int z = pos.z;
 
-        int blockID = voxelMap[x, y, z];
-        bool hasVisibleNeighbors = worldManager.blockData[blockID].hasVisibleNeighbors;
+        int blockId = VoxelMap[x, y, z];
+        bool hasVisibleNeighbors = _WorldManager.BlockData[blockId].HasVisibleNeighbors;
 
         for (int i = 0; i < 6; i++)
         {
-            if (CheckIfVoxelHasVisibleNeighbors(pos + VoxelData.faceChecks[i]) == true)
+            if (CheckIfVoxelHasVisibleNeighbors(pos + VoxelData.FaceChecks[i]) == true)
             {
-                if(blockID == 9 && CheckVoxelIsWater(pos + VoxelData.faceChecks[i]) == true)
+                if (blockId == 9 && CheckVoxelIsWater(pos + VoxelData.FaceChecks[i]) == true)
                 {
                     
                 }
@@ -265,69 +265,69 @@ public class Chunk
                 {
                     for (int u = 0; u < 4; u++)
                     {
-                        verts.Add(pos + VoxelData.voxelVerts[VoxelData.voxelTris[i, u]]);
-                        normals.Add(VoxelData.faceChecks[i]);
+                        _Verts.Add(pos + VoxelData.VoxelVerts[VoxelData.VoxelTris[i, u]]);
+                        _Normals.Add(VoxelData.FaceChecks[i]);
                     }
 
-                    AddTexture(WorldManager.instance.blockData[blockID].GetTextureID(i));
+                    AddTexture(WorldManager.Instance.BlockData[blockId].GetTextureID(i));
 
 
                     if (hasVisibleNeighbors == false)
                     {
-                        tris.Add(vIndex);
-                        tris.Add(vIndex + 1);
-                        tris.Add(vIndex + 2);
-                        tris.Add(vIndex + 2);
-                        tris.Add(vIndex + 1);
-                        tris.Add(vIndex + 3);
+                        _Tris.Add(_VIndex);
+                        _Tris.Add(_VIndex + 1);
+                        _Tris.Add(_VIndex + 2);
+                        _Tris.Add(_VIndex + 2);
+                        _Tris.Add(_VIndex + 1);
+                        _Tris.Add(_VIndex + 3);
                     }
                     else
                     {
-                        if (blockID == 9)
+                        if (blockId == 9)
                         {
-                            waterTris.Add(vIndex);
-                            waterTris.Add(vIndex + 1);
-                            waterTris.Add(vIndex + 2);
-                            waterTris.Add(vIndex + 2);
-                            waterTris.Add(vIndex + 1);
-                            waterTris.Add(vIndex + 3);
+                            _WaterTris.Add(_VIndex);
+                            _WaterTris.Add(_VIndex + 1);
+                            _WaterTris.Add(_VIndex + 2);
+                            _WaterTris.Add(_VIndex + 2);
+                            _WaterTris.Add(_VIndex + 1);
+                            _WaterTris.Add(_VIndex + 3);
                         }
                         else
                         {
-                            transparentTris.Add(vIndex);
-                            transparentTris.Add(vIndex + 1);
-                            transparentTris.Add(vIndex + 2);
-                            transparentTris.Add(vIndex + 2);
-                            transparentTris.Add(vIndex + 1);
-                            transparentTris.Add(vIndex + 3);
+                            _TransparentTris.Add(_VIndex);
+                            _TransparentTris.Add(_VIndex + 1);
+                            _TransparentTris.Add(_VIndex + 2);
+                            _TransparentTris.Add(_VIndex + 2);
+                            _TransparentTris.Add(_VIndex + 1);
+                            _TransparentTris.Add(_VIndex + 3);
                         }
                     }
 
-                    vIndex += 4;
+                    _VIndex += 4;
                 }
             }
         }
     }
 
-    void AddTexture(int texID)
+    private void AddTexture(int texId)
     {
-        float y = texID / VoxelData.TextureAtlasSize;
-        float x = texID - (y * VoxelData.TextureAtlasSize);
+        float y = texId / VoxelData.TextureAtlasSize;
+        float x = texId - (y * VoxelData.TextureAtlasSize);
 
         x *= VoxelData.NormalisedBlockTextureSize;
         y *= VoxelData.NormalisedBlockTextureSize;
 
         y = 1f - y - VoxelData.NormalisedBlockTextureSize;
 
-        uvs.Add(new Vector2(x, y));
-        uvs.Add(new Vector2(x, y + VoxelData.NormalisedBlockTextureSize));
-        uvs.Add(new Vector2(x + VoxelData.NormalisedBlockTextureSize, y));
-        uvs.Add(new Vector2(x + VoxelData.NormalisedBlockTextureSize, y + VoxelData.NormalisedBlockTextureSize));
+        _Uvs.Add(new Vector2(x, y));
+        _Uvs.Add(new Vector2(x, y + VoxelData.NormalisedBlockTextureSize));
+        _Uvs.Add(new Vector2(x + VoxelData.NormalisedBlockTextureSize, y));
+        _Uvs.Add(new Vector2(x + VoxelData.NormalisedBlockTextureSize, y + VoxelData.NormalisedBlockTextureSize));
     }
 
-    bool isVoxelInChunk(int x, int y, int z)
+    private bool IsVoxelInChunk(int x, int y, int z)
     {
-        if(x < 0 || x > worldData.chunkWidth - 1 || y < 0 || y > worldData.chunkHeight - 1 || z < 0 || z > worldData.chunkWidth - 1)
+        if (x < 0 || x > _WorldData.ChunkWidth - 1 || y < 0 || y > _WorldData.ChunkHeight - 1 || z < 0 || z > _WorldData.ChunkWidth - 1)
         {
             return false;
         }
@@ -341,7 +341,7 @@ public class Chunk
         int y = pos.y;
         int z = pos.z;
 
-        if(y > height - 1)
+        if (y > Height - 1)
         {
             return false;
         }
@@ -349,38 +349,38 @@ public class Chunk
         Vector3Int itemPos = new Vector3Int(x, y, z);
         int oldData = 0;
 
-        x -= position.x;
-        z -= position.z;
+        x -= Position.x;
+        z -= Position.z;
 
-        if (voxelMap[x, y, z] != 0)
+        if (VoxelMap[x, y, z] != 0)
         {
-            oldData = voxelMap[x, y, z];
+            oldData = VoxelMap[x, y, z];
         }
 
-        voxelMap[x, y, z] = data;
+        VoxelMap[x, y, z] = data;
 
-        if(oldData != 0 && voxelMap[x, y, z] == 0)
+        if (oldData != 0 && VoxelMap[x, y, z] == 0)
         {
             SpawnItem(oldData, itemPos);
         }
 
-        lock (chunkLoader.updateThreadLock)
+        lock (_ChunkLoader.UpdateThreadLock)
         {
-            chunkLoader.toUpdate.Insert(0, this);
+            _ChunkLoader.ToUpdate.Insert(0, this);
             UpdateSurroundingVoxels(x, y, z);
         }
 
         return true;
     }
 
-    private void SpawnItem(int blockID, Vector3Int pos)
+    private void SpawnItem(int blockId, Vector3Int pos)
     {
         GameObject newItem = new GameObject();
         newItem.transform.position = new Vector3(pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f);
-        newItem.name = worldManager.blockData[blockID].blockName + " Item";
+        newItem.name = _WorldManager.BlockData[blockId].BlockName + " Item";
 
         Item item = newItem.AddComponent<Item>();
-        item.Init(chunkLoader ,blockID, worldManager.blockData[blockID].displayImage);
+        item.Init(_ChunkLoader, blockId, _WorldManager.BlockData[blockId].DisplayImage);
     }
     protected void UpdateSurroundingVoxels(int x, int y, int z)
     {
@@ -388,21 +388,21 @@ public class Chunk
 
         for (int i = 0; i < 6; i++)
         {
-            Vector3Int temp = currentVoxel + VoxelData.faceChecks[i];
+            Vector3Int temp = currentVoxel + VoxelData.FaceChecks[i];
 
-            if(isVoxelInChunk(temp.x, temp.y, temp.z) == false)
+            if (IsVoxelInChunk(temp.x, temp.y, temp.z) == false)
             {
-                chunkLoader.toUpdate.Add(chunkLoader.GetChunkFromVector3(temp + position));
+                _ChunkLoader.ToUpdate.Add(_ChunkLoader.GetChunkFromVector3(temp + Position));
             }
         }
     }
 
     public ChunkData SaveChunk()
     {
-        Object.Destroy(chunkObject.gameObject);
+        Object.Destroy(_ChunkObject.gameObject);
 
         // Destroy is deferred, so clear this now to stop a queued draw creating a new mesh
-        meshFilter = null;
+        _MeshFilter = null;
 
         if (_Mesh != null)
         {
@@ -410,16 +410,16 @@ public class Chunk
             _Mesh = null;
         }
 
-        if(voxelMap != null)
+        if (VoxelMap != null)
         {
-            data.voxelMap = voxelMap;
+            Data.VoxelMap = VoxelMap;
         }
 
-        return data;
+        return Data;
     }
     public void CreateMesh()
     {
-        if (meshFilter == null)
+        if (_MeshFilter == null)
         {
             return;
         }
@@ -427,21 +427,21 @@ public class Chunk
         if (_Mesh == null)
         {
             _Mesh = new Mesh();
-            meshFilter.sharedMesh = _Mesh;
+            _MeshFilter.sharedMesh = _Mesh;
         }
 
         lock (_MeshLock)
         {
             _Mesh.Clear();
-            _Mesh.vertices = verts.ToArray();
+            _Mesh.vertices = _Verts.ToArray();
 
             _Mesh.subMeshCount = 3;
-            _Mesh.SetTriangles(tris.ToArray(), 0);
-            _Mesh.SetTriangles(transparentTris.ToArray(), 1);
-            _Mesh.SetTriangles(waterTris.ToArray(), 2);
+            _Mesh.SetTriangles(_Tris.ToArray(), 0);
+            _Mesh.SetTriangles(_TransparentTris.ToArray(), 1);
+            _Mesh.SetTriangles(_WaterTris.ToArray(), 2);
 
-            _Mesh.uv = uvs.ToArray();
-            _Mesh.normals = normals.ToArray();
+            _Mesh.uv = _Uvs.ToArray();
+            _Mesh.normals = _Normals.ToArray();
 
             _DrawnFor = _BuiltFor;
         }
@@ -451,24 +451,24 @@ public class Chunk
 
     public void ClearMeshData()
     {
-        vIndex = 0;
-        verts.Clear();
-        tris.Clear();
-        transparentTris.Clear();
-        waterTris.Clear();
-        uvs.Clear();
-        normals.Clear();
+        _VIndex = 0;
+        _Verts.Clear();
+        _Tris.Clear();
+        _TransparentTris.Clear();
+        _WaterTris.Clear();
+        _Uvs.Clear();
+        _Normals.Clear();
     }
-    public bool isActive
+    public bool IsActive
     {
-        get { return _isActive; }
+        get { return _IsActive; }
         set 
         { 
-            _isActive = value;
+            _IsActive = value;
 
-            if(chunkObject != null)
+            if (_ChunkObject != null)
             {
-                chunkObject.SetActive(value);
+                _ChunkObject.SetActive(value);
             }
         }
     }
@@ -478,7 +478,7 @@ public class Chunk
         {
             int stage = 0;
 
-            if (isMapPopulated == true)
+            if (_IsMapPopulated == true)
             {
                 stage++;
             }
@@ -498,11 +498,11 @@ public class Chunk
         }
     }
 
-    public bool isEditable
+    public bool IsEditable
     {
         get 
         { 
-            if(isMapPopulated == false)
+            if (_IsMapPopulated == false)
             {
                 return false;
             }
@@ -514,35 +514,35 @@ public class Chunk
 
 public class ChunkVector
 {
-    public int x;
-    public int z;
+    public int X;
+    public int Z;
 
     public ChunkVector()
     {
-        x = 0;
-        z = 0;
+        X = 0;
+        Z = 0;
     }
-    public ChunkVector(int _x, int _z)
+    public ChunkVector(int x, int z)
     {
-        x = _x;
-        z = _z;
+        X = x;
+        Z = z;
     }
     public ChunkVector(Vector3Int pos)
     {
-        int _x = pos.x;
-        int _z = pos.z;
+        int x = pos.x;
+        int z = pos.z;
 
-        x = _x / WorldManager.instance.worldData.chunkWidth;
-        z = _z / WorldManager.instance.worldData.chunkWidth;
+        X = x / WorldManager.Instance.WorldData.ChunkWidth;
+        Z = z / WorldManager.Instance.WorldData.ChunkWidth;
     }
     public bool Equals(ChunkVector other)
     {
-        if(other == null)
+        if (other == null)
         {
             return false;
         }
 
-        if(other.x == x && other.z == z)
+        if (other.X == X && other.Z == Z)
         {
             return true;
         }

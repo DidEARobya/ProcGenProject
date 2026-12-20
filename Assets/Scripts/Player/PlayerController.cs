@@ -4,113 +4,129 @@ using System.Linq.Expressions;
 using System.Threading;
 using Unity.VisualScripting.FullSerializer;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class PlayerController : MonoBehaviour
 {
-    enum MovementState
+    private enum MovementState
     {
-        SNEAKING,
-        WALKING,
-        SPRINTING
+        Sneaking,
+        Walking,
+        Sprinting
     }
 
-    private PlayerBase playerBase;
+    private PlayerBase _PlayerBase;
 
+    [FormerlySerializedAs("lsystem")]
     [SerializeField]
-    public L_System lsystem;
+    public L_System LSystem;
 
-    private Transform cameraTransform;
-    private Vector3 cameraDefaultPos;
-    private Vector3 cameraSneakPos;
+    private Transform _CameraTransform;
+    private Vector3 _CameraDefaultPos;
+    private Vector3 _CameraSneakPos;
 
-    private WorldManager worldManager;
-    private ChunkLoader chunkLoader;
+    private WorldManager _WorldManager;
+    private ChunkLoader _ChunkLoader;
 
+    [FormerlySerializedAs("pauseMenu")]
     [SerializeField]
-    public GameObject pauseMenu;
+    public GameObject PauseMenu;
 
+    [FormerlySerializedAs("toolbar")]
     [HideInInspector]
-    public Toolbar toolbar;
+    public Toolbar Toolbar;
 
     private ILoadingProgress _WorldLoading;
-    private bool isSpawned;
+    private bool _IsSpawned;
 
+    [FormerlySerializedAs("highlightBlock")]
     [SerializeField]
-    public Transform highlightBlock;
-    protected Vector3Int placeBlockPos;
+    public Transform HighlightBlock;
+    protected Vector3Int PlaceBlockPos;
 
+    [FormerlySerializedAs("sneakSpeed")]
     [SerializeField]
-    public float sneakSpeed = 1f;
+    public float SneakSpeed = 1f;
+    [FormerlySerializedAs("walkSpeed")]
     [SerializeField]
-    public float walkSpeed = 3f;
+    public float WalkSpeed = 3f;
+    [FormerlySerializedAs("sprintSpeed")]
     [SerializeField]
-    public float sprintSpeed = 6f;
+    public float SprintSpeed = 6f;
+    [FormerlySerializedAs("jumpForce")]
     [SerializeField]
-    public float jumpForce = 5f;
+    public float JumpForce = 5f;
+    [FormerlySerializedAs("reach")]
     [SerializeField]
-    public float reach = 8;
+    public float Reach = 8;
 
-    private MovementState movementState;
+    private MovementState _MovementState;
 
-    private float gravity;
-    private float fallingFrom;
-    private float fallDmgMulti = 0.5f;
+    private float _Gravity;
+    private float _FallingFrom;
+    private float _FallDmgMulti = 0.5f;
 
-    public float playerWidthRadius = 0.5f;
-    public float playerHeight = 1.8f;
+    [FormerlySerializedAs("playerWidthRadius")]
+    public float PlayerWidthRadius = 0.5f;
+    [FormerlySerializedAs("playerHeight")]
+    public float PlayerHeight = 1.8f;
 
-    private float horizontal;
-    private float vertical;
+    private float _Horizontal;
+    private float _Vertical;
 
-    private float sensitivity = 1.0f;
-    private float yaw = 0;
-    private float pitch = 0;
+    private float _Sensitivity = 1.0f;
+    private float _Yaw = 0;
+    private float _Pitch = 0;
 
-    private Vector3 velocity;
-    private float verticalMomentum;
+    private Vector3 _Velocity;
+    private float _VerticalMomentum;
 
-    public float checkIncrement;
+    [FormerlySerializedAs("checkIncrement")]
+    public float CheckIncrement;
 
+    [FormerlySerializedAs("selectedBlockIndex")]
     [HideInInspector]
-    public int selectedBlockIndex = 0;
+    public int SelectedBlockIndex = 0;
+    [FormerlySerializedAs("toolbarIndex")]
     [HideInInspector]
-    public int toolbarIndex = 0;
+    public int ToolbarIndex = 0;
 
-    private int targetedBlockID;
+    private int _TargetedBlockId;
 
-    public bool isGrounded;
-    private bool toJump;
-    private bool toPlace;
+    [FormerlySerializedAs("isGrounded")]
+    public bool IsGrounded;
+    private bool _ToJump;
+    private bool _ToPlace;
 
-    private float destroyTimer;
-    Vector3 interactPos;
+    private float _DestroyTimer;
+    private Vector3 _InteractPos;
 
     private void Start()
     {
-        playerBase = GetComponent<PlayerBase>();
+        _PlayerBase = GetComponent<PlayerBase>();
 
-        worldManager = WorldManager.instance;
-        chunkLoader = ChunkLoader.instance;
+        _WorldManager = WorldManager.Instance;
+        _ChunkLoader = ChunkLoader.Instance;
 
-        cameraTransform = Camera.main.transform;
-        cameraDefaultPos = cameraTransform.localPosition;
-        cameraSneakPos = cameraDefaultPos + new Vector3(0, -0.1f, 0.3f);
+        _CameraTransform = Camera.main.transform;
+        _CameraDefaultPos = _CameraTransform.localPosition;
+        _CameraSneakPos = _CameraDefaultPos + new Vector3(0, -0.1f, 0.3f);
 
         Cursor.lockState = CursorLockMode.Locked;
 
-        gravity = worldManager.gravity;
+        _Gravity = _WorldManager.Gravity;
 
-        movementState = MovementState.WALKING;
+        _MovementState = MovementState.Walking;
 
-        isGrounded = false;
-        toJump = false;
-        toPlace = true;
+        IsGrounded = false;
+        _ToJump = false;
+        _ToPlace = true;
 
-        isSpawned = false;
+        _IsSpawned = false;
 
-        fallingFrom = 0;
+        _FallingFrom = 0;
 
-        _WorldLoading = chunkLoader;
+        _WorldLoading = _ChunkLoader;
 
         if (_WorldLoading.IsLoaded == true)
         {
@@ -134,20 +150,20 @@ public class PlayerController : MonoBehaviour
     // Feet go just inside the top of the block below, where CheckIfGrounded treats the player as landed
     public void PlaceAt(Vector3Int feetBlock)
     {
-        transform.position = new Vector3(feetBlock.x + 0.5f, feetBlock.y + playerHeight - 0.01f, feetBlock.z + 0.5f);
+        transform.position = new Vector3(feetBlock.x + 0.5f, feetBlock.y + PlayerHeight - 0.01f, feetBlock.z + 0.5f);
 
-        verticalMomentum = 0;
-        velocity = Vector3.zero;
-        fallingFrom = 0;
+        _VerticalMomentum = 0;
+        _Velocity = Vector3.zero;
+        _FallingFrom = 0;
     }
 
     private void OnWorldLoaded()
     {
         _WorldLoading.LoadingComplete -= OnWorldLoaded;
 
-        isSpawned = true;
-        isGrounded = true;
-        fallingFrom = 0;
+        _IsSpawned = true;
+        IsGrounded = true;
+        _FallingFrom = 0;
     }
 
     private void Update()
@@ -156,181 +172,183 @@ public class PlayerController : MonoBehaviour
         Inputs();
         UpdateInteractPos();
 
-        transform.eulerAngles += new Vector3(0, yaw, 0);
-        cameraTransform.eulerAngles += new Vector3(-pitch, 0, 0);
+        transform.eulerAngles += new Vector3(0, _Yaw, 0);
+        _CameraTransform.eulerAngles += new Vector3(-_Pitch, 0, 0);
     }
 
     private void FixedUpdate()
     {
-        // Held in place, without gravity, until the spawn area is loaded
-        if (isSpawned == false)
+        // Held in place, without _Gravity, until the spawn area is loaded
+        if (_IsSpawned == false)
         {
             return;
         }
 
         GetVelocity();
 
-        if (toJump == true)
+        if (_ToJump == true)
         {
             Jump();
         }
 
-        transform.Translate(velocity, Space.World);
+        transform.Translate(_Velocity, Space.World);
     }
 
     private void FallingLogic()
     {
-        if(isSpawned == false)
+        if(_IsSpawned == false)
         {
             return;
         }
 
-        if (isGrounded == false)
+        if (IsGrounded == false)
         {
-            if(fallingFrom == 0)
+            if(_FallingFrom == 0)
             {
-                fallingFrom = transform.position.y;
+                _FallingFrom = transform.position.y;
             }
         }
         else
         {
-            if (fallingFrom != 0)
+            if (_FallingFrom != 0)
             {
-                float difference = fallingFrom - transform.position.y;
+                float difference = _FallingFrom - transform.position.y;
 
                 int temp = Mathf.FloorToInt(difference / 3);
 
                 if(difference > 0)
                 {
-                    playerBase.healthUpdate(-(temp * fallDmgMulti));
+                    _PlayerBase.OnHealthUpdate(-(temp * _FallDmgMulti));
                 }
 
-                fallingFrom = 0;
+                _FallingFrom = 0;
             }
         }
     }
     private void UpdateInteractPos()
     {
-        if(isSpawned == false)
+        if(_IsSpawned == false)
         {
             return;
         }
 
-        float step = checkIncrement;
+        float step = CheckIncrement;
         Vector3Int lastPos = new Vector3Int();
 
-        while(step < reach)
+        while(step < Reach)
         {
-            Vector3Int pos = Vector3Int.FloorToInt(cameraTransform.position + (cameraTransform.forward * step));
+            Vector3Int pos = Vector3Int.FloorToInt(_CameraTransform.position + (_CameraTransform.forward * step));
 
-            if(chunkLoader.CheckForVoxel(pos))
+            if(_ChunkLoader.CheckForVoxel(pos))
             {
-                highlightBlock.position = new Vector3Int(pos.x, pos.y, pos.z);
-                placeBlockPos = lastPos;
+                HighlightBlock.position = new Vector3Int(pos.x, pos.y, pos.z);
+                PlaceBlockPos = lastPos;
 
-                targetedBlockID = chunkLoader.GetVoxelFromVector3Int(pos);
+                _TargetedBlockId = _ChunkLoader.GetVoxelFromVector3Int(pos);
 
-                highlightBlock.gameObject.SetActive(true);
+                HighlightBlock.gameObject.SetActive(true);
                 return;
             }
 
             lastPos = pos;
-            step += checkIncrement;
+            step += CheckIncrement;
         }
 
-        highlightBlock.gameObject.SetActive(false);
+        HighlightBlock.gameObject.SetActive(false);
     }
     private void GetVelocity()
     {
-        if(verticalMomentum > gravity)
+        if(_VerticalMomentum > _Gravity)
         {
-            verticalMomentum += Time.fixedDeltaTime * gravity;
+            _VerticalMomentum += Time.fixedDeltaTime * _Gravity;
         }
 
-        switch(movementState)
+        switch(_MovementState)
         {
-            case MovementState.SNEAKING:
-                velocity = ((transform.forward * vertical) + (transform.right * horizontal)).normalized * Time.fixedDeltaTime * sneakSpeed;
+            case MovementState.Sneaking:
+                _Velocity = ((transform.forward * _Vertical) + (transform.right * _Horizontal)).normalized * Time.fixedDeltaTime * SneakSpeed;
                 SneakCheck();
                 break;
-            case MovementState.WALKING:
-                velocity = ((transform.forward * vertical) + (transform.right * horizontal)) * Time.fixedDeltaTime * walkSpeed;
+            case MovementState.Walking:
+                _Velocity = ((transform.forward * _Vertical) + (transform.right * _Horizontal)) * Time.fixedDeltaTime * WalkSpeed;
                 break;
-            case MovementState.SPRINTING:
-                velocity = ((transform.forward * vertical) + (transform.right * horizontal)).normalized * Time.fixedDeltaTime * sprintSpeed;
+            case MovementState.Sprinting:
+                _Velocity = ((transform.forward * _Vertical) + (transform.right * _Horizontal)).normalized * Time.fixedDeltaTime * SprintSpeed;
                 break;
         }
 
-        if ((velocity.z > 0 && front == true) || (velocity.z < 0 && back == true))
+        if ((_Velocity.z > 0 && Front == true) || (_Velocity.z < 0 && Back == true))
         {
-            velocity.z = 0;
+            _Velocity.z = 0;
         }
 
-        if ((velocity.x > 0 && right == true) || (velocity.x < 0 && left == true))
+        if ((_Velocity.x > 0 && Right == true) || (_Velocity.x < 0 && Left == true))
         {
-            velocity.x = 0;
+            _Velocity.x = 0;
         }
 
-        velocity += Vector3.up * verticalMomentum * Time.fixedDeltaTime;
+        _Velocity += Vector3.up * _VerticalMomentum * Time.fixedDeltaTime;
 
-        if (velocity.y < 0)
+        if (_Velocity.y < 0)
         {
-            velocity.y = CheckIfGrounded(velocity.y);
+            _Velocity.y = CheckIfGrounded(_Velocity.y);
         }
-        else if (velocity.y > 0)
+        else if (_Velocity.y > 0)
         {
-            velocity.y = CheckAbove(velocity.y);
+            _Velocity.y = CheckAbove(_Velocity.y);
         }
     }
     private void Inputs()
     {
         if(Input.GetKeyDown(KeyCode.Escape))
         {
-            if(isSpawned == false)
+            if(_IsSpawned == false)
             {
                 return;
             }
 
-            pauseMenu.SetActive(true);
+            PauseMenu.SetActive(true);
             Cursor.lockState = CursorLockMode.Confined;
             Time.timeScale = 0;
         }
 
-        if(isSpawned == false || pauseMenu.activeInHierarchy == true)
+        if(_IsSpawned == false || PauseMenu.activeInHierarchy == true)
         {
             return;
         }
 
-        horizontal = Input.GetAxis("Horizontal");
-        vertical = Input.GetAxis("Vertical");
+        _Horizontal = Input.GetAxis("Horizontal");
+        _Vertical = Input.GetAxis("Vertical");
 
-        yaw = sensitivity * Input.GetAxis("Mouse X");
-        pitch = sensitivity * Input.GetAxis("Mouse Y");
-        pitch = Mathf.Clamp(pitch, -90, 90);
+        _Yaw = _Sensitivity * Input.GetAxis("Mouse X");
+        _Pitch = _Sensitivity * Input.GetAxis("Mouse Y");
+        _Pitch = Mathf.Clamp(_Pitch, -90, 90);
 
         if (Input.GetKeyDown(KeyCode.LeftShift))
         {
-            movementState = MovementState.SPRINTING;
+            _MovementState = MovementState.Sprinting;
         }
+
         if (Input.GetKeyUp(KeyCode.LeftShift))
         {
-            movementState= MovementState.WALKING;
+            _MovementState = MovementState.Walking;
         }
 
         if(Input.GetKeyDown(KeyCode.LeftControl))
         {
-            movementState = MovementState.SNEAKING;
-            cameraTransform.localPosition = cameraSneakPos;
-        }
-        if (Input.GetKeyUp(KeyCode.LeftControl))
-        {
-            movementState = MovementState.WALKING;
-            cameraTransform.localPosition = cameraDefaultPos;
+            _MovementState = MovementState.Sneaking;
+            _CameraTransform.localPosition = _CameraSneakPos;
         }
 
-        if (isGrounded == true && Input.GetKey(KeyCode.Space))
+        if (Input.GetKeyUp(KeyCode.LeftControl))
         {
-            toJump = true;
+            _MovementState = MovementState.Walking;
+            _CameraTransform.localPosition = _CameraDefaultPos;
+        }
+
+        if (IsGrounded == true && Input.GetKey(KeyCode.Space))
+        {
+            _ToJump = true;
         }
 
         Interact();
@@ -338,32 +356,32 @@ public class PlayerController : MonoBehaviour
 
     private void Interact()
     {
-        if (highlightBlock.gameObject.activeSelf == false)
+        if (HighlightBlock.gameObject.activeSelf == false)
         {
             return;
         }
 
         if(Input.GetKeyUp(KeyCode.L))
         {
-            lsystem.SpawnLSystem(placeBlockPos);
+            LSystem.SpawnLSystem(PlaceBlockPos);
         }
 
         if (Input.GetMouseButton(0))
         {
-            if(targetedBlockID == 0 )
+            if(_TargetedBlockId == 0 )
             {
                 return;
             }
 
-            if (interactPos != highlightBlock.transform.position)
+            if (_InteractPos != HighlightBlock.transform.position)
             {
-                interactPos = highlightBlock.transform.position;
-                destroyTimer = 0;
+                _InteractPos = HighlightBlock.transform.position;
+                _DestroyTimer = 0;
             }
 
-            destroyTimer += Time.deltaTime;
+            _DestroyTimer += Time.deltaTime;
 
-            if(destroyTimer > worldManager.blockData[targetedBlockID].destroyTime)
+            if(_DestroyTimer > _WorldManager.BlockData[_TargetedBlockId].DestroyTime)
             {
                 DestroyBlock();
             }
@@ -371,75 +389,76 @@ public class PlayerController : MonoBehaviour
 
         if(Input.GetMouseButtonUp(0))
         {
-            destroyTimer = 0;
+            _DestroyTimer = 0;
         }
 
-        if (toPlace == true && Input.GetMouseButton(1))
+        if (_ToPlace == true && Input.GetMouseButton(1))
         {
-            toPlace = false;
-            Invoke("PlaceBlock", 0.15f);
+            _ToPlace = false;
+            Invoke(nameof(PlaceBlock), 0.15f);
         }
     }
     private void DestroyBlock()
     {
-        chunkLoader.GetChunkFromVector3(highlightBlock.position).EditVoxel(Vector3Int.FloorToInt(highlightBlock.position), 0);
-        destroyTimer = 0;
+        _ChunkLoader.GetChunkFromVector3(HighlightBlock.position).EditVoxel(Vector3Int.FloorToInt(HighlightBlock.position), 0);
+        _DestroyTimer = 0;
     }
     private void PlaceBlock()
     {
-        if (selectedBlockIndex == 0)
+        if (SelectedBlockIndex == 0)
         {
-            toPlace = true;
+            _ToPlace = true;
             return;
         }
 
-        int blockX = placeBlockPos.x;
+        int blockX = PlaceBlockPos.x;
         int playerX = Mathf.FloorToInt(transform.position.x);
 
-        int blockZ = placeBlockPos.z;
+        int blockZ = PlaceBlockPos.z;
         int playerZ = Mathf.FloorToInt(transform.position.z);
 
         if (blockX == playerX && blockZ == playerZ)
         {
-            int blockY = placeBlockPos.y;
+            int blockY = PlaceBlockPos.y;
             int playerY = Mathf.FloorToInt(transform.position.y);
 
             if (blockY == playerY || blockY == playerY - 1)
             {
-                toPlace = true;
+                _ToPlace = true;
                 return;
             }
         }
 
-        bool isPlaced = chunkLoader.GetChunkFromVector3(placeBlockPos).EditVoxel(placeBlockPos, selectedBlockIndex);
+        bool isPlaced = _ChunkLoader.GetChunkFromVector3(PlaceBlockPos).EditVoxel(PlaceBlockPos, SelectedBlockIndex);
 
         if (isPlaced == true)
         {
-            toolbar.RemoveItemAtSlot(toolbarIndex, 1);
+            Toolbar.RemoveItemAtSlot(ToolbarIndex, 1);
         }
 
-        toPlace = true;
+        _ToPlace = true;
     }
     private void Jump()
     {
-        verticalMomentum = jumpForce;
-        isGrounded = false;
-        toJump = false;
+        _VerticalMomentum = JumpForce;
+        IsGrounded = false;
+        _ToJump = false;
     }
     private void SneakCheck()
     {
-        if(isGrounded == false)
+        if(IsGrounded == false)
         {
             return;
         }
 
-        if((velocity.x < 0 && sneakLeft == true) || velocity.x > 0 && sneakRight == true)
+        if((_Velocity.x < 0 && SneakLeft == true) || _Velocity.x > 0 && SneakRight == true)
         {
-            velocity.x = 0;
+            _Velocity.x = 0;
         }
-        if ((velocity.z < 0 && sneakBack == true) || velocity.z > 0 && sneakFront == true)
+
+        if ((_Velocity.z < 0 && SneakBack == true) || _Velocity.z > 0 && SneakFront == true)
         {
-            velocity.z = 0;
+            _Velocity.z = 0;
         }
     }
 
@@ -447,43 +466,43 @@ public class PlayerController : MonoBehaviour
     {
         if 
             (
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y - playerHeight, transform.position.z - playerWidthRadius)) && (left == false && back == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y - playerHeight, transform.position.z - playerWidthRadius)) && (right == false && back == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y - playerHeight, transform.position.z + playerWidthRadius)) && (right == false && front == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y - playerHeight, transform.position.z + playerWidthRadius)) && (left == false && front == false)
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y - PlayerHeight, transform.position.z - PlayerWidthRadius)) && (Left == false && Back == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y - PlayerHeight, transform.position.z - PlayerWidthRadius)) && (Right == false && Back == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y - PlayerHeight, transform.position.z + PlayerWidthRadius)) && (Right == false && Front == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y - PlayerHeight, transform.position.z + PlayerWidthRadius)) && (Left == false && Front == false)
             )
         {
-            isGrounded = true;
+            IsGrounded = true;
             return 0;
         }
 
-        isGrounded = false;
+        IsGrounded = false;
         return downSpeed;
     }
     private float CheckAbove(float upSpeed)
     {
         if
             (
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z - playerWidthRadius)) && (left == false && back == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z - playerWidthRadius)) && (right == false && back == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z + playerWidthRadius)) && (right == false && front == false) ||
-            chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z + playerWidthRadius)) && (left == false && front == false)
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z - PlayerWidthRadius)) && (Left == false && Back == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z - PlayerWidthRadius)) && (Right == false && Back == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z + PlayerWidthRadius)) && (Right == false && Front == false) ||
+            _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y + upSpeed + 0.2f, transform.position.z + PlayerWidthRadius)) && (Left == false && Front == false)
             )
         {
-            verticalMomentum = 0;
+            _VerticalMomentum = 0;
             return 0;
         }
 
         return upSpeed;
     }
 
-    public bool front
+    public bool Front
     {
         get 
         {
             if(
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z + playerWidthRadius)) ||
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z + playerWidthRadius))
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z + PlayerWidthRadius)) ||
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z + PlayerWidthRadius))
               )
             {
                 return true;
@@ -492,13 +511,13 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool back
+    public bool Back
     {
         get
         {
             if (
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z - playerWidthRadius)) ||
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z - playerWidthRadius))
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z - PlayerWidthRadius)) ||
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z - PlayerWidthRadius))
               )
             {
                 return true;
@@ -507,13 +526,13 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool left
+    public bool Left
     {
         get
         {
             if (
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y - 1, transform.position.z)) ||
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x - playerWidthRadius, transform.position.y, transform.position.z))
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y - 1, transform.position.z)) ||
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - PlayerWidthRadius, transform.position.y, transform.position.z))
               )
             {
                 return true;
@@ -522,13 +541,13 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool right
+    public bool Right
     {
         get
         {
             if (
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y - 1, transform.position.z)) ||
-               chunkLoader.CheckForVoxel(new Vector3(transform.position.x + playerWidthRadius, transform.position.y, transform.position.z))
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y - 1, transform.position.z)) ||
+               _ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + PlayerWidthRadius, transform.position.y, transform.position.z))
               )
             {
                 return true;
@@ -537,11 +556,11 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool sneakFront
+    public bool SneakFront
     {
         get
         {
-            if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - playerHeight, transform.position.z + 0.05f)) == false)
+            if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - PlayerHeight, transform.position.z + 0.05f)) == false)
             {
                 return true;
             }
@@ -549,11 +568,11 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool sneakBack
+    public bool SneakBack
     {
         get
         {
-            if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - playerHeight, transform.position.z - 0.05f)) == false)
+            if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - PlayerHeight, transform.position.z - 0.05f)) == false)
             {
                 return true;
             }
@@ -561,11 +580,11 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool sneakLeft
+    public bool SneakLeft
     {
         get
         {
-            if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x - 0.05f, transform.position.y - playerHeight, transform.position.z)) == false)
+            if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x - 0.05f, transform.position.y - PlayerHeight, transform.position.z)) == false)
             {
                 return true;
             }
@@ -573,11 +592,11 @@ public class PlayerController : MonoBehaviour
             return false;
         }
     }
-    public bool sneakRight
+    public bool SneakRight
     {
         get
         {
-            if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x + 0.05f, transform.position.y - playerHeight, transform.position.z)) == false)
+            if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x + 0.05f, transform.position.y - PlayerHeight, transform.position.z)) == false)
             {
                 return true;
             }

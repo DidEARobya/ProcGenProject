@@ -2,69 +2,82 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.Serialization;
 
 public class WorldManager : MonoBehaviour
 {
-    public static WorldManager instance;
-    private WorldSettings worldSettings;
-    public WorldData worldData;
+    public static WorldManager Instance;
+    private WorldSettings _WorldSettings;
+    public WorldData WorldData;
 
-    public List<Item> items = new List<Item>();
+    [FormerlySerializedAs("items")]
+    public List<Item> Items = new List<Item>();
 
-    public PlayerController player;
-    public Vector3Int spawnPosition;
+    [FormerlySerializedAs("player")]
+    public PlayerController Player;
+    [FormerlySerializedAs("spawnPosition")]
+    public Vector3Int SpawnPosition;
 
-    public float gravity = -13f;
+    [FormerlySerializedAs("gravity")]
+    public float Gravity = -13f;
 
+    [FormerlySerializedAs("blockData")]
     [SerializeField]
-    public BlockData[] blockData;
+    public BlockData[] BlockData;
 
+    [FormerlySerializedAs("blockMaterial")]
     [SerializeField]
-    public Material blockMaterial;
+    public Material BlockMaterial;
+    [FormerlySerializedAs("transparentBlockMaterial")]
     [SerializeField]
-    public Material transparentBlockMaterial;
+    public Material TransparentBlockMaterial;
+    [FormerlySerializedAs("waterMaterial")]
     [SerializeField]
-    public Material waterMaterial;
+    public Material WaterMaterial;
 
     private void Awake()
     {
-        if (instance == null)
+        if (Instance != null)
         {
-            instance = this;
+            return;
+        }
 
-            worldSettings = WorldSettings.instance;
+        Instance = this;
 
-            if (worldSettings == null)
-            {
-                Debug.LogWarning("WorldManager: no WorldSettings found, using default world options");
-                worldData = WorldSettings.CreateWorldData(new WorldOptions());
-            }
-            else
-            {
-                worldData = worldSettings.CreateWorldData();
-            }
+        _WorldSettings = WorldSettings.Instance;
+
+        if (_WorldSettings == null)
+        {
+            Debug.LogWarning("WorldManager: no WorldSettings found, using default world options");
+            WorldData = WorldSettings.CreateWorldData(new WorldOptions());
+        }
+        else
+        {
+            WorldData = _WorldSettings.CreateWorldData();
         }
     }
 
     private void Update()
     {
-        if(items.Count > 0)
+        if (Items.Count == 0)
         {
-            for (int i = 0; i < items.Count; i++)
-            {
-                items[i].TickLifeSpan(Time.deltaTime);
-            }
+            return;
+        }
+
+        for (int i = 0; i < Items.Count; i++)
+        {
+            Items[i].TickLifeSpan(Time.deltaTime);
         }
     }
     // Position is the empty block the player's feet occupy
     public void SpawnPlayer(Vector3Int position)
     {
-        player.PlaceAt(position);
+        Player.PlaceAt(position);
     }
 
     public float GenerateSeedValue()
     {
-        System.Random rand = new System.Random(worldData.seed);
+        System.Random rand = new System.Random(WorldData.Seed);
         // Fractional so noise samples never line up with the Perlin lattice
         float val = (float)((rand.NextDouble() * 20000.0) - 10000.0);
 
@@ -74,34 +87,34 @@ public class WorldManager : MonoBehaviour
 
 public class WorldData
 {
-    public bool enableThreading;
+    public bool EnableThreading;
 
-    public int seed;
-    public TerrainShapeOptions terrainOptions;
+    public int Seed;
+    public TerrainShapeOptions TerrainOptions;
 
-    public int chunkWidth;
-    public int chunkHeight;
+    public int ChunkWidth;
+    public int ChunkHeight;
 
-    public int worldSizeInChunks = 2000;
-    public int worldSizeInVoxels
+    public int WorldSizeInChunks = 2000;
+    public int WorldSizeInVoxels
     {
-        get { return worldSizeInChunks * chunkWidth; }
+        get { return WorldSizeInChunks * ChunkWidth; }
     }
 
-    public int loadDistance;
-    public int viewDistanceInChunks;
+    public int LoadDistance;
+    public int ViewDistanceInChunks;
 
-    public WorldData(bool _enableThreading, int _seed, TerrainShapeOptions _terrainOptions, int _loadDistance, int _viewDistance)
+    public WorldData(bool enableThreading, int seed, TerrainShapeOptions terrainOptions, int loadDistance, int viewDistance)
     {
-        enableThreading = _enableThreading;
+        EnableThreading = enableThreading;
 
-        seed = _seed;
-        terrainOptions = _terrainOptions;
+        Seed = seed;
+        TerrainOptions = terrainOptions;
 
-        chunkWidth = 16;
-        chunkHeight = 256;
+        ChunkWidth = 16;
+        ChunkHeight = 256;
 
-        loadDistance = _loadDistance;
-        viewDistanceInChunks = _viewDistance;
+        LoadDistance = loadDistance;
+        ViewDistanceInChunks = viewDistance;
     }
 }

@@ -9,19 +9,19 @@ public static class Perlin
 {
     public static float GetVegetationZoneNoise(Vector2Int position, float offset, float scale)
     {
-        WorldData worldData = WorldManager.instance.worldData;
+        WorldData worldData = WorldManager.Instance.WorldData;
 
-        float xSample = (((position.x + 0.1f) / worldData.chunkWidth) * scale) + 5000 + offset;
-        float ySample = (((position.y + 0.1f) / worldData.chunkWidth) * scale) + 5000 + offset;
+        float xSample = (((position.x + 0.1f) / worldData.ChunkWidth) * scale) + 5000 + offset;
+        float ySample = (((position.y + 0.1f) / worldData.ChunkWidth) * scale) + 5000 + offset;
 
         return Mathf.PerlinNoise(xSample, ySample);
     }
     public static float GetVegetationDensityNoise(Vector2Int position, float offset, float scale)
     {
-        WorldData worldData = WorldManager.instance.worldData;
+        WorldData worldData = WorldManager.Instance.WorldData;
 
-        float xSample = (((position.x + 0.1f) / worldData.chunkWidth) * scale) + 2500 + offset;
-        float ySample = (((position.y + 0.1f) / worldData.chunkWidth) * scale) + 2500 + offset;
+        float xSample = (((position.x + 0.1f) / worldData.ChunkWidth) * scale) + 2500 + offset;
+        float ySample = (((position.y + 0.1f) / worldData.ChunkWidth) * scale) + 2500 + offset;
 
         return Mathf.PerlinNoise(xSample, ySample);
     }
@@ -31,14 +31,14 @@ public static class Perlin
         float y = (position.y + offset + 0.1f) * scale;
         float z = (position.z + offset + 0.1f) * scale;
 
-        float AB = Mathf.PerlinNoise(x, y);
-        float BC = Mathf.PerlinNoise(y, z);
-        float AC = Mathf.PerlinNoise(x, z);
-        float BA = Mathf.PerlinNoise(y, x);
-        float CB = Mathf.PerlinNoise(z, y);
-        float CA = Mathf.PerlinNoise(z, x);
+        float ab = Mathf.PerlinNoise(x, y);
+        float bc = Mathf.PerlinNoise(y, z);
+        float ac = Mathf.PerlinNoise(x, z);
+        float ba = Mathf.PerlinNoise(y, x);
+        float cb = Mathf.PerlinNoise(z, y);
+        float ca = Mathf.PerlinNoise(z, x);
 
-        if (((AB + BC + AC + BA + CB + CA) / 6) > threshold)
+        if (((ab + bc + ac + ba + cb + ca) / 6) > threshold)
         {
             return true;
         }

@@ -3,13 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.Serialization;
 
 public class PauseMenu : MonoBehaviour
 {
+    [FormerlySerializedAs("resumeButton")]
     [SerializeField]
-    public Button resumeButton;
+    public Button ResumeButton;
+    [FormerlySerializedAs("quitButton")]
     [SerializeField]
-    public Button quitButton;
+    public Button QuitButton;
 
     public void ResumeGame()
     {
@@ -20,7 +23,7 @@ public class PauseMenu : MonoBehaviour
 
     public void QuitGame()
     {
-        Destroy(WorldSettings.instance.gameObject);
+        Destroy(WorldSettings.Instance.gameObject);
         SceneManager.LoadScene(0);
     }
 }

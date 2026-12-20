@@ -47,7 +47,7 @@ public class WorldSettingsMenu : MonoBehaviour
 
     private void Start()
     {
-        _Settings = WorldSettings.instance;
+        _Settings = WorldSettings.Instance;
 
         if (_Settings == null)
         {

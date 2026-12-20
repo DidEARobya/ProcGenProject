@@ -4,17 +4,17 @@ using UnityEngine.SceneManagement;
 // Carries the menu's choices into the world scene
 public class WorldSettings : MonoBehaviour
 {
-    public static WorldSettings instance;
+    public static WorldSettings Instance;
 
-    private const int WorldSceneIndex = 1;
+    private const int _WorldSceneIndex = 1;
 
     public WorldOptions Options = new WorldOptions();
 
     private void Awake()
     {
-        if (instance == null)
+        if (Instance == null)
         {
-            instance = this;
+            Instance = this;
         }
         else
         {
@@ -41,7 +41,7 @@ public class WorldSettings : MonoBehaviour
         Options.Clamp();
 
         Time.timeScale = 1.0f;
-        SceneManager.LoadScene(WorldSceneIndex);
+        SceneManager.LoadScene(_WorldSceneIndex);
     }
 
     public void Quit()

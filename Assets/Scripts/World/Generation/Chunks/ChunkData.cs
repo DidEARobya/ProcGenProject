@@ -4,52 +4,52 @@ using UnityEngine;
 
 public class ChunkData
 {
-    ChunkLoader chunkLoader;
-    public ChunkVector mapPosition;
-    public Vector3Int position;
+    private ChunkLoader _ChunkLoader;
+    public ChunkVector MapPosition;
+    public Vector3Int Position;
 
-    public int width;
-    public int height;
+    public int Width;
+    public int Height;
 
-    public int[,,] voxelMap;
-    public bool isLoaded;
+    public int[,,] VoxelMap;
+    public bool IsLoaded;
 
-    public ChunkData(ChunkVector mapPos, int _width, int _height)
+    public ChunkData(ChunkVector mapPos, int width, int height)
     {
-        chunkLoader = ChunkLoader.instance;
+        _ChunkLoader = ChunkLoader.Instance;
 
-        mapPosition = mapPos;
+        MapPosition = mapPos;
 
-        width = _width;
-        height = _height;
+        Width = width;
+        Height = height;
 
-        voxelMap = new int[width, height, width];
+        VoxelMap = new int[Width, Height, Width];
     }
 
     public int[,,] PopulateVoxelMap()
     {
-        if (voxelMap == null)
+        if (VoxelMap == null)
         {
             return null;
         }
 
         // Height and biome depend only on x and z, so work them out once per column
-        TerrainColumn[,] columns = new TerrainColumn[width, width];
+        TerrainColumn[,] columns = new TerrainColumn[Width, Width];
 
-        chunkLoader.FillColumns(position, columns);
+        _ChunkLoader.FillColumns(Position, columns);
 
-        for (int y = 0; y < height; y++)
+        for (int y = 0; y < Height; y++)
         {
-            for (int x = 0; x < width; x++)
+            for (int x = 0; x < Width; x++)
             {
-                for (int z = 0; z < width; z++)
+                for (int z = 0; z < Width; z++)
                 {
-                    voxelMap[x, y, z] = chunkLoader.GenerateVoxel(new Vector3Int(x, y, z) + position, columns[x, z]);
+                    VoxelMap[x, y, z] = _ChunkLoader.GenerateVoxel(new Vector3Int(x, y, z) + Position, columns[x, z]);
                 }
             }
         }
 
-        isLoaded = true;
-        return voxelMap;
+        IsLoaded = true;
+        return VoxelMap;
     }
 }

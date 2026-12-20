@@ -8,38 +8,44 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using static System.Net.Mime.MediaTypeNames;
+using UnityEngine.Serialization;
 
 public class Toolbar : MonoBehaviour
 {
-    private KeyCode keyPressed = new KeyCode();
+    private KeyCode _KeyPressed = new KeyCode();
 
+    [FormerlySerializedAs("toolbar")]
     [SerializeField]
-    public GameObject toolbar;
+    public GameObject ToolbarObject;
+    [FormerlySerializedAs("slots")]
     [SerializeField]
-    public GameObject[] slots;
+    public GameObject[] Slots;
 
+    [FormerlySerializedAs("emptySlot")]
     [SerializeField]
-    public Sprite emptySlot;
+    public Sprite EmptySlot;
 
-    private int[] itemIndex;
-    private int selectedBlockIndex;
-    private int currentBlockIndex;
+    private int[] _ItemIndex;
+    private int _SelectedBlockIndex;
+    private int _CurrentBlockIndex;
 
-    private WorldManager worldManager;
-    private PlayerController playerController;
+    private WorldManager _WorldManager;
+    private PlayerController _PlayerController;
 
-    public byte currentItem;
+    [FormerlySerializedAs("currentItem")]
+    public byte CurrentItem;
 
-    public bool isCreative;
+    [FormerlySerializedAs("isCreative")]
+    public bool IsCreative;
 
     private void Start()
     {
-        itemIndex = new int[slots.Length];
-        worldManager = WorldManager.instance;
-        playerController = WorldManager.instance.player.gameObject.GetComponent<PlayerController>();
-        playerController.toolbar = this;
+        _ItemIndex = new int[Slots.Length];
+        _WorldManager = WorldManager.Instance;
+        _PlayerController = WorldManager.Instance.Player.gameObject.GetComponent<PlayerController>();
+        _PlayerController.Toolbar = this;
 
-        if(isCreative == true)
+        if(IsCreative == true)
         {
             CreativeMode();
         }
@@ -63,15 +69,15 @@ public class Toolbar : MonoBehaviour
         int current;
         bool isParsed;
 
-        for (int i = 0; i < slots.Length; i++)
+        for (int i = 0; i < Slots.Length; i++)
         {
-            if (itemIndex[i] == item)
+            if (_ItemIndex[i] == item)
             {
-                amountText = slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
+                amountText = Slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
 
                 isParsed = int.TryParse(amountText.text, out current);
 
-                if (isParsed == true && current < worldManager.blockData[item].stackSize)
+                if (isParsed == true && current < _WorldManager.BlockData[item].StackSize)
                 {
                     current += amount;
                     amountText.text = current.ToString();
@@ -82,18 +88,18 @@ public class Toolbar : MonoBehaviour
             }
         }
 
-        for(int i = 0; i < slots.Length; i++)
+        for(int i = 0; i < Slots.Length; i++)
         {
-            if (itemIndex[i] == 0)
+            if (_ItemIndex[i] == 0)
             {
-                itemIndex[i] = item;
+                _ItemIndex[i] = item;
 
-                amountText = slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
+                amountText = Slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
 
                 current = amount;
                 amountText.text = current.ToString();
 
-                slots[i].GetComponent<UnityEngine.UI.Image>().sprite = worldManager.blockData[item].displayImage;
+                Slots[i].GetComponent<UnityEngine.UI.Image>().sprite = _WorldManager.BlockData[item].DisplayImage;
 
                 return true;
             }
@@ -109,18 +115,18 @@ public class Toolbar : MonoBehaviour
             return;
         }
 
-        for (int i = 0; i < itemIndex.Length; i++)
+        for (int i = 0; i < _ItemIndex.Length; i++)
         {
-            if (itemIndex[i] == item)
+            if (_ItemIndex[i] == item)
             {
-                TextMeshProUGUI text = slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
+                TextMeshProUGUI text = Slots[i].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
 
                 int current = int.Parse(text.text);
 
                 if (current - amount <= 0)
                 {
-                    itemIndex[i] = 0;
-                    slots[i].GetComponent<UnityEngine.UI.Image>().sprite = emptySlot;
+                    _ItemIndex[i] = 0;
+                    Slots[i].GetComponent<UnityEngine.UI.Image>().sprite = EmptySlot;
                     text.text = " ";
                 }
                 else
@@ -135,19 +141,19 @@ public class Toolbar : MonoBehaviour
 
     public void RemoveItemAtSlot(int slot, int amount)
     {
-        if (slot == 0 || itemIndex[slot - 1] == 0)
+        if (slot == 0 || _ItemIndex[slot - 1] == 0)
         {
             return;
         }
 
-        TextMeshProUGUI text = slots[slot - 1].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
+        TextMeshProUGUI text = Slots[slot - 1].transform.Find("Amount").GetComponent<TextMeshProUGUI>();
 
         int current = int.Parse(text.text);
 
         if (current - amount <= 0)
         {
-            itemIndex[slot - 1] = 0;
-            slots[slot - 1].GetComponent<UnityEngine.UI.Image>().sprite = emptySlot;
+            _ItemIndex[slot - 1] = 0;
+            Slots[slot - 1].GetComponent<UnityEngine.UI.Image>().sprite = EmptySlot;
             text.text = " ";
         }
         else
@@ -162,76 +168,76 @@ public class Toolbar : MonoBehaviour
 
         if (keyPress.isKey)
         {
-            keyPressed = keyPress.keyCode;
+            _KeyPressed = keyPress.keyCode;
         }
     }
 
     private void Inputs()
     {
-        selectedBlockIndex = 0;
+        _SelectedBlockIndex = 0;
 
-        if(keyPressed != KeyCode.None)
+        if(_KeyPressed != KeyCode.None)
         {
-            switch(keyPressed)
+            switch(_KeyPressed)
             {
                 case KeyCode.G:
-                    RemoveItemAtSlot(currentBlockIndex, 1);
+                    RemoveItemAtSlot(_CurrentBlockIndex, 1);
                     break;
                 case KeyCode.H:
                     CreativeMode();
                     break;
 
                 case KeyCode.Alpha1:
-                    selectedBlockIndex = 1;
+                    _SelectedBlockIndex = 1;
                     break;
                 case KeyCode.Alpha2:
-                    selectedBlockIndex = 2;
+                    _SelectedBlockIndex = 2;
                     break;
                 case KeyCode.Alpha3:
-                    selectedBlockIndex = 3;
+                    _SelectedBlockIndex = 3;
                     break;
                 case KeyCode.Alpha4:
-                    selectedBlockIndex = 4;
+                    _SelectedBlockIndex = 4;
                     break;
                 case KeyCode.Alpha5:
-                    selectedBlockIndex = 5;
+                    _SelectedBlockIndex = 5;
                     break;
                 case KeyCode.Alpha6:
-                    selectedBlockIndex = 6;
+                    _SelectedBlockIndex = 6;
                     break;
                 case KeyCode.Alpha7:
-                    selectedBlockIndex = 7;
+                    _SelectedBlockIndex = 7;
                     break;
                 case KeyCode.Alpha8:
-                    selectedBlockIndex = 8;
+                    _SelectedBlockIndex = 8;
                     break;
                 case KeyCode.Alpha9:
-                    selectedBlockIndex = 9;
+                    _SelectedBlockIndex = 9;
                     break;
             }
 
-            keyPressed = KeyCode.None;
+            _KeyPressed = KeyCode.None;
         }
 
-        if(selectedBlockIndex != 0 && selectedBlockIndex != currentBlockIndex)
+        if(_SelectedBlockIndex != 0 && _SelectedBlockIndex != _CurrentBlockIndex)
         {
-            if(currentBlockIndex != 0)
+            if(_CurrentBlockIndex != 0)
             {
-                slots[currentBlockIndex - 1].transform.Find("Border").gameObject.SetActive(false);
+                Slots[_CurrentBlockIndex - 1].transform.Find("Border").gameObject.SetActive(false);
             }
 
-            currentBlockIndex = selectedBlockIndex;
-            playerController.toolbarIndex = currentBlockIndex;
+            _CurrentBlockIndex = _SelectedBlockIndex;
+            _PlayerController.ToolbarIndex = _CurrentBlockIndex;
 
-            slots[currentBlockIndex - 1].transform.Find("Border").gameObject.SetActive(true);
+            Slots[_CurrentBlockIndex - 1].transform.Find("Border").gameObject.SetActive(true);
         }
 
-        if(currentBlockIndex != 0 && itemIndex[currentBlockIndex - 1] != 0)
+        if(_CurrentBlockIndex != 0 && _ItemIndex[_CurrentBlockIndex - 1] != 0)
         {
-            playerController.selectedBlockIndex = itemIndex[currentBlockIndex - 1];
+            _PlayerController.SelectedBlockIndex = _ItemIndex[_CurrentBlockIndex - 1];
             return;
         }
 
-        playerController.selectedBlockIndex = 0;
+        _PlayerController.SelectedBlockIndex = 0;
     }
 }

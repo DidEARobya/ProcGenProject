@@ -4,13 +4,13 @@ using UnityEngine;
 
 public class Utility : MonoBehaviour
 {
-    public static Utility instance;
+    public static Utility Instance;
 
     private void Awake()
     {
-        if (instance == null)
+        if (Instance == null)
         {
-            instance = this;
+            Instance = this;
         }
     }
     public bool ValueCheck(float value, int check)

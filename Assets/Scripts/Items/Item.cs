@@ -7,49 +7,49 @@ using UnityEngine;
 
 public class Item : MonoBehaviour
 {
-    private PlayerController player;
+    private PlayerController _Player;
 
-    private WorldManager worldManager;
-    private ChunkLoader chunkLoader;
+    private WorldManager _WorldManager;
+    private ChunkLoader _ChunkLoader;
 
-    private float lifeSpan = 10f;
-    private float pickUpRadius = 2f;
+    private float _LifeSpan = 10f;
+    private float _PickUpRadius = 2f;
 
-    private int blockIndex;
-    private GameObject animationObject;
+    private int _BlockIndex;
+    private GameObject _AnimationObject;
 
-    private Vector3 originalPos;
-    private float bobbingStrength = 0.25f;
+    private Vector3 _OriginalPos;
+    private float _BobbingStrength = 0.25f;
 
-    private float verticalMomentum;
-    private float gravity;
+    private float _VerticalMomentum;
+    private float _Gravity;
     public void Init(ChunkLoader loader, int index, Sprite sprite)
     {
-        worldManager =  WorldManager.instance;
-        chunkLoader = loader;
-        gravity = worldManager.gravity;
-        player = worldManager.player;
+        _WorldManager =  WorldManager.Instance;
+        _ChunkLoader = loader;
+        _Gravity = _WorldManager.Gravity;
+        _Player = _WorldManager.Player;
 
-        if (worldManager.blockData[index].farmedBlock == 0)
+        if (_WorldManager.BlockData[index].FarmedBlock == 0)
         {
-            blockIndex = index;
+            _BlockIndex = index;
         }
         else
         {
-            blockIndex = worldManager.blockData[index].farmedBlock;
+            _BlockIndex = _WorldManager.BlockData[index].FarmedBlock;
         }
 
-        animationObject = new GameObject();
-        animationObject.transform.position = transform.position;
-        animationObject.transform.localScale = new Vector3(2, 2, 2);
-        animationObject.transform.SetParent(transform, true);
+        _AnimationObject = new GameObject();
+        _AnimationObject.transform.position = transform.position;
+        _AnimationObject.transform.localScale = new Vector3(2, 2, 2);
+        _AnimationObject.transform.SetParent(transform, true);
 
-        SpriteRenderer renderer = animationObject.AddComponent<SpriteRenderer>();
+        SpriteRenderer renderer = _AnimationObject.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
 
-        originalPos = animationObject.transform.localPosition;
+        _OriginalPos = _AnimationObject.transform.localPosition;
 
-        worldManager.items.Add(this);
+        _WorldManager.Items.Add(this);
     }
 
     private void Update()
@@ -63,35 +63,35 @@ public class Item : MonoBehaviour
     private void CheckIfPickedUp()
     {
         Vector3 pos = transform.position;
-        Vector3 playerPos = player.transform.position;
+        Vector3 playerPos = _Player.transform.position;
 
         Vector3 distance = playerPos - pos;
 
-        if(distance.magnitude < pickUpRadius)
+        if(distance.magnitude < _PickUpRadius)
         {
-            if(player.toolbar.AddItem(blockIndex, 1) == true)
+            if(_Player.Toolbar.AddItem(_BlockIndex, 1) == true)
             {
-                WorldManager.instance.items.Remove(this);
+                WorldManager.Instance.Items.Remove(this);
                 Destroy(gameObject);
             }
         }
     }
     private void Animate()
     {
-        Vector3 animPos = new Vector3(animationObject.transform.localPosition.x, originalPos.y + ((float)Math.Sin(Time.time) * bobbingStrength), animationObject.transform.localPosition.z);
-        animationObject.transform.localPosition = animPos;
-        animationObject.transform.Rotate(0, 0.1f, 0);
+        Vector3 animPos = new Vector3(_AnimationObject.transform.localPosition.x, _OriginalPos.y + ((float)Math.Sin(Time.time) * _BobbingStrength), _AnimationObject.transform.localPosition.z);
+        _AnimationObject.transform.localPosition = animPos;
+        _AnimationObject.transform.Rotate(0, 0.1f, 0);
     }
     private Vector3 GetVelocity()
     {
         Vector3 velocity = Vector3.zero;
 
-        if (verticalMomentum > gravity)
+        if (_VerticalMomentum > _Gravity)
         {
-            verticalMomentum += Time.fixedDeltaTime * gravity;
+            _VerticalMomentum += Time.fixedDeltaTime * _Gravity;
         }
 
-        velocity += Vector3.up * verticalMomentum * Time.fixedDeltaTime;
+        velocity += Vector3.up * _VerticalMomentum * Time.fixedDeltaTime;
 
         if (CheckIfInsideBlock() == true)
         {
@@ -112,7 +112,7 @@ public class Item : MonoBehaviour
     }
     private bool CheckIfGrounded()
     {
-        if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z)) == true)
+        if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y - 1, transform.position.z)) == true)
         {
             return true;
         }
@@ -121,7 +121,7 @@ public class Item : MonoBehaviour
     }
     private bool CheckIfInsideBlock()
     {
-        if(chunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z)) == true)
+        if(_ChunkLoader.CheckForVoxel(new Vector3(transform.position.x, transform.position.y, transform.position.z)) == true)
         {
             return true;
         }
@@ -130,11 +130,11 @@ public class Item : MonoBehaviour
     }
     public void TickLifeSpan(float deltaTime)
     {
-        lifeSpan -= deltaTime;
+        _LifeSpan -= deltaTime;
 
-        if(lifeSpan <= 0)
+        if(_LifeSpan <= 0)
         {
-            WorldManager.instance.items.Remove(this);
+            WorldManager.Instance.Items.Remove(this);
             Destroy(gameObject);
             return;
         }
